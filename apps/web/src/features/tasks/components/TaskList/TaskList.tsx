@@ -16,7 +16,7 @@ import SortDropdown from "../../components/TaskSortDropdown.tsx";
 import type { CreateTaskMutationInput, TaskViewModel } from "../../model/taskTypes.ts";
 import type { AppShellOutletContext } from "../../model/taskTypes.ts";
 import type { SortState } from "../../model/taskTypes.ts";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 
 
@@ -64,6 +64,14 @@ const TaskList = ({ list }: Props) => {
 
     type TaskSortField = (typeof sortOptions)[number]["value"];
     const [sort, setSort] = useState<SortState<TaskSortField>>(defaultState);
+    const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+    const quickAddInputRef = useRef<HTMLInputElement | null>(null);
+
+    useEffect(() => {
+        if (isQuickAddOpen) {
+            quickAddInputRef.current?.focus();
+        }
+    }, [isQuickAddOpen]);
 
     const completeTaskMutation = useCompleteTaskMutation(list);
     const createTaskMutation = useCreateTaskMutation(list);
@@ -297,6 +305,45 @@ const TaskList = ({ list }: Props) => {
                             onSortChange={setSort}
                         />
                     </div>
+
+                    {isQuickAddOpen ? (
+                        <TaskCard>
+                            <input
+                                ref={quickAddInputRef}
+                                type="text"
+                                className="input shadow-none p-0 leading-none border-none bg-transparent w-full break-all
+                                            focus:outline-none focus:ring-0 focus:border-none focus:shadow-none"
+                                placeholder="Add new task"
+                                maxLength={100}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => {
+                                    if (e.key === "Escape") {
+                                        setIsQuickAddOpen(false);
+                                        return;
+                                    }
+
+                                    if (e.key === "Enter") {
+                                        const value = e.currentTarget.value.trim();
+                                        if (!value) return;
+                                        handleSubmit(value, e.shiftKey);
+                                        setIsQuickAddOpen(false);
+                                    }
+                                }}
+                            />
+                        </TaskCard>
+                    ) : (
+                        <button
+                            type="button"
+                            className="group flex h-5 w-full items-center justify-center rounded-sm border border-base-content/15
+                                       text-base-content/0 transition-colors hover:border-primary hover:bg-primary-content
+                                       hover:text-primary focus-visible:border-primary focus-visible:bg-primary-content
+                                       focus-visible:text-primary focus-visible:outline-none"
+                            aria-label="Add a new task at the top of the list"
+                            onClick={() => setIsQuickAddOpen(true)}
+                        >
+                            <span aria-hidden="true" className="text-lg leading-none">+</span>
+                        </button>
+                    )}
 
                     {reorderTaskMutation.isError && (
                         <div role="alert" className="alert alert-error">
