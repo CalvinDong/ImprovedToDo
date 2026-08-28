@@ -307,30 +307,42 @@ const TaskList = ({ list }: Props) => {
                     </div>
 
                     {isQuickAddOpen ? (
-                        <TaskCard>
-                            <input
-                                ref={quickAddInputRef}
-                                type="text"
-                                className="input shadow-none p-0 leading-none border-none bg-transparent w-full break-all
-                                            focus:outline-none focus:ring-0 focus:border-none focus:shadow-none"
-                                placeholder="Add new task"
-                                maxLength={100}
-                                onClick={(e) => e.stopPropagation()}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Escape") {
-                                        setIsQuickAddOpen(false);
-                                        return;
-                                    }
+                        <div className="card card-xs h-18 overflow-hidden bg-base-200 shadow-sm">
+                            <div className="flex min-h-0 flex-1 items-center px-4">
+                                <input
+                                    ref={quickAddInputRef}
+                                    type="text"
+                                    className="input h-auto min-h-0 w-full border-none bg-transparent p-0 leading-none shadow-none break-all
+                                                focus:border-none focus:ring-0 focus:shadow-none focus:outline-none"
+                                    placeholder="Add new task"
+                                    maxLength={100}
+                                    onClick={(e) => e.stopPropagation()}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Escape") {
+                                            setIsQuickAddOpen(false);
+                                            return;
+                                        }
 
-                                    if (e.key === "Enter") {
-                                        const value = e.currentTarget.value.trim();
-                                        if (!value) return;
-                                        handleSubmit(value, e.shiftKey);
-                                        setIsQuickAddOpen(false);
-                                    }
-                                }}
-                            />
-                        </TaskCard>
+                                        if (e.key === "Enter") {
+                                            const value = e.currentTarget.value.trim();
+                                            if (!value) return;
+                                            handleSubmit(value, e.shiftKey);
+                                            setIsQuickAddOpen(false);
+                                        }
+                                    }}
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                className="group flex h-4 w-full shrink-0 cursor-n-resize items-center justify-center bg-base-300
+                                           transition-colors hover:bg-base-content/25
+                                           focus-visible:bg-base-content/25 focus-visible:outline-none"
+                                aria-label="Close quick add"
+                                onClick={() => setIsQuickAddOpen(false)}
+                            >
+                                <span aria-hidden="true" className="text-sm leading-none">↑</span>
+                            </button>
+                        </div>
                     ) : (
                         <button
                             type="button"
