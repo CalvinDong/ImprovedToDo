@@ -8,6 +8,7 @@ import type { TaskViewModel } from "../model/taskTypes";
 import TaskCard from "./TaskList/TaskCard";
 import Checkbox from "./TaskCheckbox";
 import DueDateLabel from "./DueDateLabel";
+import TaskProgress from "./TaskProgress";
 
 interface CardProps {
   today: string;
@@ -122,6 +123,7 @@ function SortableTask({
                 today={today}
                 highlightDueToday={!!onAddToToday}
               />
+              <TaskProgress task={task} />
             </div>
             {onAddToToday && isDue && (
               <button

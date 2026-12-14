@@ -4,4 +4,5 @@ namespace Api.Dtos.Settings;
 public sealed class UpdateSettingsRequest
 {
     public bool? KeepFinishedTasksInWeek { get; set; }
+    public bool? CompleteSubtasksWithTask { get; set; }
 }

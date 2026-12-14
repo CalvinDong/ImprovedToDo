@@ -54,6 +54,7 @@ export function useCreateTaskMutation(
           dueDate: data.dueDate,
           plannedWeekStart: data.plannedWeekStart,
           plannedDate: data.plannedDate,
+          subtasks: [],
           position: old.length
         },
       ]);

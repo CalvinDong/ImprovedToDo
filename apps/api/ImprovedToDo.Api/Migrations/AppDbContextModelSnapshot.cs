@@ -570,15 +570,16 @@ namespace ImprovedToDo.Api.Migrations
                     b.Property<bool>("Completed")
                         .HasColumnType("boolean");
 
-                    b.Property<DateTimeOffset?>("DueDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LexoRank")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<int>("Order")
-                        .HasColumnType("integer");
 
                     b.Property<Guid>("TodoItemId")
                         .HasColumnType("uuid");
@@ -594,6 +595,9 @@ namespace ImprovedToDo.Api.Migrations
                 {
                     b.Property<string>("UserId")
                         .HasColumnType("text");
+
+                    b.Property<bool>("CompleteSubtasksWithTask")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("KeepFinishedTasksInWeek")
                         .HasColumnType("boolean");

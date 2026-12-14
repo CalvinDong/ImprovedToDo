@@ -7,4 +7,8 @@ public class UserSettings
     // Whether a task planned for a day stays in This week once it is finished and
     // that day is over.
     public bool KeepFinishedTasksInWeek { get; set; } = true;
+
+    // Whether completing a task also completes those of its subtasks that aren't
+    // done yet.
+    public bool CompleteSubtasksWithTask { get; set; } = false;
 }

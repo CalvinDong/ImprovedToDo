@@ -1,6 +1,17 @@
-import type { CreateTaskRequest, TaskDto, UpdateTaskRequest } from "@todo/contracts";
+import type {
+  CreateTaskRequest,
+  SubTaskDto,
+  TaskDto,
+  UpdateTaskRequest,
+} from "@todo/contracts";
 
-export type TaskViewModel = TaskDto & {
+export type SubtaskViewModel = SubTaskDto & {
+    /** True until the server has saved a newly added subtask and given it its real id */
+    isOptimistic?: boolean;
+};
+
+export type TaskViewModel = Omit<TaskDto, "subtasks"> & {
+    subtasks: SubtaskViewModel[];
     isOptimistic?: boolean;
     clientId?: string;
 };

@@ -10,6 +10,7 @@ function task(id: string, lexoRank: string): TaskViewModel {
     completed: false,
     createdAtUtc: "2026-12-01T00:00:00Z",
     updatedAtUtc: "2026-12-01T00:00:00Z",
+    subtasks: [],
   };
 }
 

@@ -54,6 +54,42 @@ public sealed class SettingsServiceTests : IAsyncLifetime
         Assert.True((await Reload("user-2")).KeepFinishedTasksInWeek);
     }
 
+    [Fact]
+    public async Task SubtasksAreNotCompletedWithTheirTask_UntilTheUserChoosesOtherwise()
+    {
+        Assert.False((await Reload("user-1")).CompleteSubtasksWithTask);
+    }
+
+    [Fact]
+    public async Task UpdateSettings_SavesCompletingSubtasksWithTheirTask_WithoutChangingOtherSettings()
+    {
+        await Update("user-1", false);
+
+        var result = await _service.UpdateSettings(
+            new UpdateSettingsRequest { CompleteSubtasksWithTask = true }, "user-1", default);
+
+        Assert.True(result.CompleteSubtasksWithTask);
+        var stored = await Reload("user-1");
+        Assert.True(stored.CompleteSubtasksWithTask);
+        Assert.False(stored.KeepFinishedTasksInWeek);
+        Assert.False((await Reload("user-2")).CompleteSubtasksWithTask);
+
+        await _service.UpdateSettings(
+            new UpdateSettingsRequest { CompleteSubtasksWithTask = false }, "user-1", default);
+        Assert.False((await Reload("user-1")).CompleteSubtasksWithTask);
+    }
+
+    [Fact]
+    public async Task UpdateSettings_ChangingAnotherSetting_KeepsCompletingSubtasksWithTheirTask()
+    {
+        await _service.UpdateSettings(
+            new UpdateSettingsRequest { CompleteSubtasksWithTask = true }, "user-1", default);
+
+        await Update("user-1", false);
+
+        Assert.True((await Reload("user-1")).CompleteSubtasksWithTask);
+    }
+
     private Task<SettingsResponse> Update(string userId, bool? keepFinished) =>
         _service.UpdateSettings(
             new UpdateSettingsRequest { KeepFinishedTasksInWeek = keepFinished }, userId, default);

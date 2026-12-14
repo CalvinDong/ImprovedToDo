@@ -47,6 +47,9 @@ internal sealed class TestDatabase : IAsyncDisposable
             builder.Entity<TaskPlan>()
                 .Property(x => x.LexoRank)
                 .UseCollation("NOCASE");
+            builder.Entity<TodoSubItem>()
+                .Property(x => x.LexoRank)
+                .UseCollation("NOCASE");
         }
     }
 }

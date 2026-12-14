@@ -4,11 +4,15 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { RouterProvider } from "react-router-dom";
 import { vi } from "vitest";
 import type {
+  CreateSubtaskRequest,
   CreateTaskRequest,
   SettingsDto,
   SetTaskCompletedRequest,
   TaskDto,
+  SubTaskDto,
   UpdateSettingsRequest,
+  UpdateSubtaskPositionRequest,
+  UpdateSubtaskRequest,
   UpdateTaskPositionRequest,
   UpdateTaskRequest,
 } from "@todo/contracts";
@@ -30,10 +34,17 @@ vi.hoisted(() => {
 export class FakeTaskServer {
   tasks: TaskDto[] = [];
   created: CreateTaskRequest[] = [];
-  settings: SettingsDto = { keepFinishedTasksInWeek: true };
+  settings: SettingsDto = {
+    keepFinishedTasksInWeek: true,
+    completeSubtasksWithTask: false,
+  };
   failSettings = false;
   failCreates = false;
   failUpdates = false;
+  failSubtasks = false;
+  /** Fails loading the tasks, as when the connection drops */
+  failLoads = false;
+  private subtaskCount = 0;
   private gate = Promise.resolve();
 
   /** Keeps create requests waiting until the returned function is called. */
@@ -75,6 +86,7 @@ export class FakeTaskServer {
       lexoRank: String.fromCharCode("A".charCodeAt(0) + this.tasks.length),
       createdAtUtc: "2026-12-01T00:00:00Z",
       updatedAtUtc: "2026-12-01T00:00:00Z",
+      subtasks: [],
       ...fields,
     };
     this.placeInWeek(task, fields.weekLexoRank ?? undefined);
@@ -82,10 +94,93 @@ export class FakeTaskServer {
     return task;
   }
 
+  /** Builds a subtask, given a place after any subtasks of the task it is added to. */
+  subtask(title: string, fields: Partial<SubTaskDto> = {}): SubTaskDto {
+    this.subtaskCount++;
+    return {
+      id: `subtask-${this.subtaskCount}`,
+      title,
+      completed: false,
+      lexoRank: String.fromCharCode("A".charCodeAt(0) + this.subtaskCount),
+      ...fields,
+    };
+  }
+
+  /** The task's subtasks, in order. */
+  subtaskTitles(task: TaskDto) {
+    return sortSubtasks(task.subtasks).map((subtask) => subtask.title);
+  }
+
+  /** Like the API, returns a task with its subtasks in order. */
+  private respondWith(task: TaskDto, status = 200) {
+    return Response.json({ ...task, subtasks: sortSubtasks(task.subtasks) }, { status });
+  }
+
+  private handleSubtasks(request: string, init: RequestInit) {
+    const match = request.match(
+      /^(POST|PATCH|DELETE) https:\/\/api\.test\/tasks\/([^/]+)\/subtasks(?:\/([^/]+))?(\/position)?$/
+    );
+    if (!match) return null;
+    const [, method, taskId, subtaskId, isMove] = match;
+
+    // Like the API, another task's subtask, or a missing one, is not found.
+    const task = this.tasks.find(({ id }) => id === taskId);
+    if (!task) return new Response(null, { status: 404 });
+    if (this.failSubtasks) return new Response(null, { status: 500 });
+
+    if (method === "POST" && !subtaskId) {
+      const body = JSON.parse(String(init.body)) as CreateSubtaskRequest;
+      if (!body.title.trim()) return new Response(null, { status: 400 });
+      const last = sortSubtasks(task.subtasks).at(-1);
+      task.subtasks.push(
+        this.subtask(body.title, {
+          dueDate: body.dueDate ?? null,
+          lexoRank: LexoRank.between(last?.lexoRank),
+        })
+      );
+      return this.respondWith(task);
+    }
+
+    const subtask = task.subtasks.find(({ id }) => id === subtaskId);
+    if (!subtask) return new Response(null, { status: 404 });
+
+    if (method === "DELETE") {
+      task.subtasks = task.subtasks.filter((s) => s !== subtask);
+      return this.respondWith(task);
+    }
+
+    if (isMove) {
+      const body = JSON.parse(String(init.body)) as UpdateSubtaskPositionRequest;
+      const before = task.subtasks.find(({ id }) => id === body.beforeSubtaskId);
+      const after = task.subtasks.find(({ id }) => id === body.afterSubtaskId);
+      if ((body.beforeSubtaskId && !before) || (body.afterSubtaskId && !after)) {
+        return new Response(null, { status: 404 });
+      }
+      if (before && after && before.lexoRank >= after.lexoRank) {
+        return new Response(null, { status: 400 });
+      }
+      subtask.lexoRank = LexoRank.between(before?.lexoRank, after?.lexoRank);
+      return this.respondWith(task);
+    }
+
+    const body = JSON.parse(String(init.body)) as UpdateSubtaskRequest;
+    if (body.title !== undefined && !body.title.trim()) {
+      return new Response(null, { status: 400 });
+    }
+    if (body.title !== undefined) subtask.title = body.title;
+    if (body.completed !== undefined) subtask.completed = body.completed;
+    if (body.dueDateSet) subtask.dueDate = body.dueDate;
+    return this.respondWith(task);
+  }
+
   handle = async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const request = `${init.method ?? "GET"} ${String(input)}`;
 
+    const subtaskResponse = this.handleSubtasks(request, init);
+    if (subtaskResponse) return subtaskResponse;
+
     if (request === "GET https://api.test/tasks") {
+      if (this.failLoads) return new Response(null, { status: 500 });
       return Response.json(this.inOrder());
     }
 
@@ -111,6 +206,7 @@ export class FakeTaskServer {
         completed: false,
         createdAtUtc: now,
         updatedAtUtc: now,
+        subtasks: [],
       };
       this.placeInWeek(task, body.weekLexoRank);
       this.tasks.push(task);
@@ -140,9 +236,14 @@ export class FakeTaskServer {
     );
     if (completedTask) {
       const { completed } = JSON.parse(String(init.body)) as SetTaskCompletedRequest;
+      // Like the API, only completing the task, and only with the setting on,
+      // completes its subtasks.
+      if (completed && !completedTask.completed && this.settings.completeSubtasksWithTask) {
+        completedTask.subtasks.forEach((subtask) => (subtask.completed = true));
+      }
       completedTask.completed = completed;
       completedTask.completedAtUtc = completed ? new Date().toISOString() : null;
-      return Response.json(completedTask);
+      return this.respondWith(completedTask);
     }
 
     const movedTask = this.tasks.find(
@@ -175,6 +276,12 @@ export class FakeTaskServer {
 
     throw new Error(`Unexpected request: ${request}`);
   };
+}
+
+function sortSubtasks(subtasks: SubTaskDto[]) {
+  return [...subtasks].sort((a, b) =>
+    a.lexoRank < b.lexoRank ? -1 : a.lexoRank > b.lexoRank ? 1 : 0
+  );
 }
 
 /** Renders the real app, logged in, at the given path. */

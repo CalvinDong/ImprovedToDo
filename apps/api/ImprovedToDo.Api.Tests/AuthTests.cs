@@ -214,6 +214,9 @@ public sealed class AuthTests : IAsyncLifetime
         builder.Services.AddSingleton<ITaskService, EndpointTaskService>();
         builder.Services.AddSingleton<FluentValidation.IValidator<CreateTaskRequest>, CreateTaskValidator>();
         builder.Services.AddSingleton<FluentValidation.IValidator<UpdateTaskRequest>, UpdateTaskValidator>();
+        builder.Services.AddScoped<ISubtaskService, SubtaskService>();
+        builder.Services.AddSingleton<FluentValidation.IValidator<CreateSubtaskRequest>, CreateSubtaskValidator>();
+        builder.Services.AddSingleton<FluentValidation.IValidator<UpdateSubtaskRequest>, UpdateSubtaskValidator>();
 
         new SettingsModule().RegisterModule(builder.Services);
         builder.Services.AddDbContext<AppDbContext>();

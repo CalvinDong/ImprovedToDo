@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { setCompleteTask } from "../api/taskApi";
 import type { SetTaskCompletedRequest } from "@todo/contracts";
 import type { TaskViewModel } from "../model/taskTypes";
+import { settingsQueryOptions } from "../../settings/settingsApi";
 
 export function useCompleteTaskMutation(list: string) {
   const queryClient = useQueryClient();
@@ -20,6 +21,10 @@ export function useCompleteTaskMutation(list: string) {
       await queryClient.cancelQueries({ queryKey });
 
       const previousTasks = queryClient.getQueryData<TaskViewModel[]>(queryKey);
+      // Shown the way the server will apply it, if the settings have been loaded.
+      const completesSubtasks =
+        completed.completed &&
+        !!queryClient.getQueryData(settingsQueryOptions.queryKey)?.completeSubtasksWithTask;
 
       queryClient.setQueryData<TaskViewModel[]>(queryKey, (old = []) =>
         old.map((task) =>
@@ -28,6 +33,9 @@ export function useCompleteTaskMutation(list: string) {
                 ...task,
                 completed: completed.completed,
                 completedAtUtc: completed.completed ? new Date().toISOString() : null,
+                ...(completesSubtasks && !task.completed && {
+                  subtasks: task.subtasks.map((subtask) => ({ ...subtask, completed: true })),
+                }),
               }
             : task
         )

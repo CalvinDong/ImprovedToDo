@@ -74,6 +74,9 @@ public class TaskService : ITaskService
             .Select(TaskResponse.Projection)
             .ToListAsync(ct);
 
+        foreach (var task in tasks)
+            task.Subtasks = SubTaskDto.InOrder(task.Subtasks);
+
         // Sorted here because ranks need an ordinal comparison, and the database's
         // collation may not put capitals before lowercase letters.
         return tasks
@@ -117,7 +120,7 @@ public class TaskService : ITaskService
                 task, request.PlannedWeekStart, request.PlannedDate, request.WeekLexoRank, ct);
 
         if (request.Completed.HasValue)
-            SetCompleted(task, request.Completed.Value);
+            await SetCompleted(task, request.Completed.Value, ct);
 
         if (request.TodoListId.HasValue)
         {
@@ -172,7 +175,7 @@ public class TaskService : ITaskService
         if (task is null)
             throw new NotFoundException("Task not found.");
 
-        SetCompleted(task, request.Completed);
+        await SetCompleted(task, request.Completed, ct);
         task.UpdatedAt = DateTimeOffset.UtcNow;
 
         try
@@ -274,13 +277,32 @@ public class TaskService : ITaskService
     return TaskResponse.FromEntity(task);
 }
 
-    private static void SetCompleted(TodoItem task, bool completed)
+    private async Task SetCompleted(TodoItem task, bool completed, CancellationToken ct)
     {
         // Completing a task again doesn't change when it was first completed.
         if (task.Completed == completed) return;
 
         task.Completed = completed;
         task.CompletedAt = completed ? DateTimeOffset.UtcNow : null;
+
+        // Subtasks are only ever completed along with their task, and only when the
+        // user has asked for that. Reopening the task leaves them as they are.
+        if (completed && await CompletesSubtasksWithTask(task.UserId, ct))
+        {
+            foreach (var subtask in task.SubItems)
+                subtask.Completed = true;
+        }
+    }
+
+    private async Task<bool> CompletesSubtasksWithTask(string userId, CancellationToken ct)
+    {
+        var setting = await _context.UserSettings
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .Select(x => (bool?)x.CompleteSubtasksWithTask)
+            .FirstOrDefaultAsync(ct);
+
+        return setting ?? new UserSettings().CompleteSubtasksWithTask;
     }
 
     private static string? GetRank(TodoItem? task, TaskOrder order) =>

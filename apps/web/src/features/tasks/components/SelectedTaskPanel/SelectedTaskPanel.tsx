@@ -17,6 +17,7 @@ import Checkbox from "../../components/TaskCheckbox.tsx";
 import TaskPlanControl from "../../components/TaskPlanControl.tsx";
 import DueDateLabel from "../../components/DueDateLabel.tsx";
 import DueDatePicker from "../../components/DueDatePicker.tsx";
+import SubtaskList from "../../components/SubtaskList.tsx";
 
 interface Props {
   selectedTaskId: string;
@@ -252,6 +253,29 @@ export default function SelectedTaskPanel({
                             The change could not be saved. Please try again.
                         </p>
                     )}
+                </motion.div>
+
+                <motion.div
+                    initial={{ x: "2rem", opacity: 0 }}
+                    animate={{ x: "0rem", opacity: 1 }}
+                    exit={{ x: "2rem", opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="divider"
+                >
+                </motion.div>
+
+                <motion.div
+                    initial={{ x: "2rem", opacity: 0 }}
+                    animate={{ x: "0rem", opacity: 1 }}
+                    exit={{ x: "2rem", opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                >
+                    <SubtaskList
+                        list={list}
+                        task={selectedTask}
+                        today={today}
+                        disabled={isBeingCreated}
+                    />
                 </motion.div>
 
                 <motion.div

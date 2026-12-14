@@ -9,6 +9,9 @@ public class TasksModule : IModule
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IValidator<CreateTaskRequest>, CreateTaskValidator>();
         services.AddScoped<IValidator<UpdateTaskRequest>, UpdateTaskValidator>();
+        services.AddScoped<ISubtaskService, SubtaskService>();
+        services.AddScoped<IValidator<CreateSubtaskRequest>, CreateSubtaskValidator>();
+        services.AddScoped<IValidator<UpdateSubtaskRequest>, UpdateSubtaskValidator>();
         return services;
     }
 
@@ -28,6 +31,11 @@ public class TasksModule : IModule
         group.MapPatch("/{id:guid}/complete", SetTasksComplete);
         group.MapPatch("/{id:guid}/position", UpdateTasksPosition);
 
+        // Each returns the updated task, with all of its subtasks.
+        group.MapPost("/{id:guid}/subtasks", CreateSubtask);
+        group.MapPatch("/{id:guid}/subtasks/{subtaskId:guid}", UpdateSubtask);
+        group.MapPatch("/{id:guid}/subtasks/{subtaskId:guid}/position", UpdateSubtaskPosition);
+        group.MapDelete("/{id:guid}/subtasks/{subtaskId:guid}", DeleteSubtask);
 
         return endpoints;
     }
@@ -139,5 +147,63 @@ public class TasksModule : IModule
         return Results.Ok(await taskRepo.UpdateTasksPosition(request, id, userId, ct));
     }
 
+    private static async Task<IResult> CreateSubtask(
+        ISubtaskService subtaskService,
+        IValidator<CreateSubtaskRequest> validator,
+        Guid id,
+        CreateSubtaskRequest request,
+        ClaimsPrincipal user,
+        CancellationToken ct)
+    {
+        await validator.ValidateAndThrowAsync(request, ct);
 
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null) return Results.Unauthorized();
+
+        return Results.Ok(await subtaskService.CreateSubtask(request, id, userId, ct));
+    }
+
+    private static async Task<IResult> UpdateSubtask(
+        ISubtaskService subtaskService,
+        IValidator<UpdateSubtaskRequest> validator,
+        Guid id,
+        Guid subtaskId,
+        UpdateSubtaskRequest request,
+        ClaimsPrincipal user,
+        CancellationToken ct)
+    {
+        await validator.ValidateAndThrowAsync(request, ct);
+
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null) return Results.Unauthorized();
+
+        return Results.Ok(await subtaskService.UpdateSubtask(request, id, subtaskId, userId, ct));
+    }
+
+    private static async Task<IResult> UpdateSubtaskPosition(
+        ISubtaskService subtaskService,
+        Guid id,
+        Guid subtaskId,
+        UpdateSubtaskPositionRequest request,
+        ClaimsPrincipal user,
+        CancellationToken ct)
+    {
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null) return Results.Unauthorized();
+
+        return Results.Ok(await subtaskService.UpdateSubtaskPosition(request, id, subtaskId, userId, ct));
+    }
+
+    private static async Task<IResult> DeleteSubtask(
+        ISubtaskService subtaskService,
+        Guid id,
+        Guid subtaskId,
+        ClaimsPrincipal user,
+        CancellationToken ct)
+    {
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null) return Results.Unauthorized();
+
+        return Results.Ok(await subtaskService.DeleteSubtask(id, subtaskId, userId, ct));
+    }
 }

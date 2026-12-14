@@ -25,7 +25,33 @@ export default function DueDateLabel({ task, today, highlightDueToday }: Props) 
   const dueDate = getDueDate(task, today);
   if (!dueDate) return null;
 
-  const isOverdue = !task.completed && dueDate < today;
+  return (
+    <DueDateText
+      dueDate={dueDate}
+      today={today}
+      completed={task.completed}
+      highlightDueToday={highlightDueToday}
+    />
+  );
+}
+
+interface DueDateTextProps {
+  dueDate: string;
+  today: string;
+  /** A completed item is never shown as overdue */
+  completed: boolean;
+  /** Also show a date of today in red */
+  highlightDueToday?: boolean;
+}
+
+/** How a due date reads, for a task or a subtask alike. */
+export function DueDateText({
+  dueDate,
+  today,
+  completed,
+  highlightDueToday,
+}: DueDateTextProps) {
+  const isOverdue = !completed && dueDate < today;
 
   if (isOverdue) {
     return (
@@ -35,7 +61,7 @@ export default function DueDateLabel({ task, today, highlightDueToday }: Props) 
     );
   }
 
-  const isHighlighted = highlightDueToday && !task.completed && dueDate === today;
+  const isHighlighted = highlightDueToday && !completed && dueDate === today;
 
   return (
     <span

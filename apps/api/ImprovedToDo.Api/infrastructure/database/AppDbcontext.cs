@@ -55,6 +55,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .Navigation(i => i.Plan)
             .AutoInclude();
 
+        // Every task is returned with its subtasks, so they are always loaded with it.
+        builder.Entity<TodoItem>()
+            .Navigation(i => i.SubItems)
+            .AutoInclude();
+
         builder.Entity<TodoItemTag>()
             .HasKey(x => new { x.TodoItemId, x.TagId });
 

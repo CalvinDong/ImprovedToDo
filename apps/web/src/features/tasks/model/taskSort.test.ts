@@ -12,6 +12,7 @@ function task(title: string, fields: Partial<TaskViewModel>): TaskViewModel {
     lexoRank: "U",
     createdAtUtc: "2026-12-01T00:00:00Z",
     updatedAtUtc: "2026-12-01T00:00:00Z",
+    subtasks: [],
     ...fields,
   };
 }

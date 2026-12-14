@@ -35,6 +35,9 @@ public class SettingsService : ISettingsService
         if (request.KeepFinishedTasksInWeek.HasValue)
             settings.KeepFinishedTasksInWeek = request.KeepFinishedTasksInWeek.Value;
 
+        if (request.CompleteSubtasksWithTask.HasValue)
+            settings.CompleteSubtasksWithTask = request.CompleteSubtasksWithTask.Value;
+
         try
         {
             await _context.SaveChangesAsync(ct);

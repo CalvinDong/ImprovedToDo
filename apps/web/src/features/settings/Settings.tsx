@@ -5,6 +5,7 @@ import { useUpdateSettingsMutation } from "./useUpdateSettingsMutation";
 
 export default function Settings() {
   const descriptionId = useId();
+  const subtasksDescriptionId = useId();
   const { data: settings, isPending } = useQuery(settingsQueryOptions);
   const updateSettingsMutation = useUpdateSettingsMutation();
 
@@ -54,6 +55,42 @@ export default function Settings() {
                 onChange={(e) =>
                   updateSettingsMutation.mutate({
                     keepFinishedTasksInWeek: e.target.checked,
+                  })
+                }
+              />
+            </label>
+          </div>
+        </section>
+      )}
+
+      {settings && (
+        <section className="flex flex-col gap-3" aria-label="Subtasks">
+          <h2 className="text-2xl font-bold">Subtasks</h2>
+          <div className="card bg-base-200 shadow-sm">
+            <label className="flex cursor-pointer items-center justify-between gap-6 p-4">
+              <span>
+                <span className="block font-semibold">
+                  Complete subtasks with their task
+                </span>
+                <span
+                  id={subtasksDescriptionId}
+                  className="block text-sm text-base-content/60"
+                >
+                  When this is on, completing a task also ticks off any of its
+                  subtasks that aren&apos;t done. Reopening the task leaves its subtasks
+                  as they are.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="toggle toggle-primary shrink-0"
+                aria-label="Complete subtasks with their task"
+                aria-describedby={subtasksDescriptionId}
+                checked={settings.completeSubtasksWithTask}
+                onChange={(e) =>
+                  updateSettingsMutation.mutate({
+                    completeSubtasksWithTask: e.target.checked,
                   })
                 }
               />

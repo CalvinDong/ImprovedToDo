@@ -8,7 +8,10 @@ export interface SubTaskDto {
   id: string
   title: string
   completed: boolean
-  order: number
+  /** A calendar date ("YYYY-MM-DD") in the user's own time zone */
+  dueDate?: string | null
+  /** Its place among the other subtasks of its task */
+  lexoRank: string
 }
 
 /** Calendar dates ("YYYY-MM-DD") in the user's own time zone. */
@@ -38,7 +41,8 @@ export interface TaskDto extends TaskPlanDates {
   weekLexoRank?: string | null
   tags?: TagDto[]
   connectedTaskIds?: string[]
-  subtasks?: SubTaskDto[]
+  /** In order. Completing them all doesn't complete the task. */
+  subtasks: SubTaskDto[]
   createdAtUtc: string
   updatedAtUtc: string
 }
@@ -81,4 +85,25 @@ export interface MoveTaskRequest {
 
 export interface SetTaskCompletedRequest {
   completed: boolean
+}
+
+/** A new subtask always goes last. Each subtask request returns the updated task. */
+export interface CreateSubtaskRequest {
+  title: string
+  dueDate?: string | null
+}
+
+/** Fields that are left out keep their current value. */
+export interface UpdateSubtaskRequest {
+  title?: string
+  completed?: boolean
+  /** Must be true for dueDate to be applied */
+  dueDateSet?: boolean
+  dueDate?: string | null
+}
+
+/** The subtasks it goes between; null when it goes first or last. */
+export interface UpdateSubtaskPositionRequest {
+  beforeSubtaskId: string | null
+  afterSubtaskId: string | null
 }

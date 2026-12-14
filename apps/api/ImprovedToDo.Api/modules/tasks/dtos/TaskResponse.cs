@@ -17,6 +17,7 @@ public sealed class TaskResponse
     public string LexoRank { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? UpdatedAtUtc { get; set; }
+    public List<SubTaskDto> Subtasks { get; set; } = new();
 
     public static Expression<Func<TodoItem, TaskResponse>> Projection =>
         task => new TaskResponse
@@ -33,7 +34,18 @@ public sealed class TaskResponse
             TodoListId = task.TodoListId,
             LexoRank = task.LexoRank,
             CreatedAtUtc = task.CreatedAt,
-            UpdatedAtUtc = task.UpdatedAt
+            UpdatedAtUtc = task.UpdatedAt,
+            // Not yet in order: see SubTaskDto.InOrder
+            Subtasks = task.SubItems
+                .Select(s => new SubTaskDto
+                {
+                    Id = s.Id,
+                    Title = s.Name,
+                    Completed = s.Completed,
+                    DueDate = s.DueDate,
+                    LexoRank = s.LexoRank
+                })
+                .ToList()
         };
 
     public static TaskResponse FromEntity(TodoItem task)
@@ -52,7 +64,8 @@ public sealed class TaskResponse
             TodoListId = task.TodoListId,
             LexoRank = task.LexoRank,
             CreatedAtUtc = task.CreatedAt,
-            UpdatedAtUtc = task.UpdatedAt
+            UpdatedAtUtc = task.UpdatedAt,
+            Subtasks = SubTaskDto.InOrder(task.SubItems.Select(SubTaskDto.FromEntity))
         };
     }
 }
