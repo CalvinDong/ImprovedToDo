@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -40,10 +40,10 @@ beforeEach(() => {
 afterEach(tearDownTaskPages);
 
 describe.each([
-  { name: "The Week: Today", path: "/the-week", plan: TODAY },
-  { name: "The Week: This week", path: "/the-week", plan: THIS_WEEK },
-  { name: "All Tasks", path: "/all-tasks", plan: {} },
-])("$name", ({ path, plan }) => {
+  { name: "The Week: Today", path: "/the-week", plan: TODAY, addLabel: "Add a task for today" },
+  { name: "The Week: This week", path: "/the-week", plan: THIS_WEEK, addLabel: "Add a task for this week" },
+  { name: "All Tasks", path: "/all-tasks", plan: {}, addLabel: "Add new task" },
+])("$name", ({ path, plan, addLabel }) => {
   beforeEach(async () => {
     for (const title of ["One", "Two", "Three"]) server.seed(title, plan);
     await openPage(path);
@@ -62,6 +62,40 @@ describe.each([
 
     await reopenPage(path);
     expect(shownTitles()).toEqual(expected);
+  });
+
+  it.each([
+    {
+      first: "the new task",
+      drags: [
+        { title: "New", steps: -3, expected: ["New", "One", "Two", "Three"] },
+        { title: "New", steps: 1, expected: ["One", "New", "Two", "Three"] },
+        { title: "Three", steps: -1, expected: ["One", "New", "Three", "Two"] },
+      ],
+    },
+    {
+      first: "another task",
+      drags: [
+        { title: "Three", steps: -2, expected: ["Three", "One", "Two", "New"] },
+        { title: "One", steps: 1, expected: ["Three", "Two", "One", "New"] },
+        { title: "New", steps: -1, expected: ["Three", "Two", "New", "One"] },
+      ],
+    },
+  ])("keeps working after adding a task and dragging $first", async ({ drags }) => {
+    // The new task has to be on screen with its temporary id before it is saved.
+    const releaseCreates = server.holdCreates();
+    await user.type(screen.getByPlaceholderText(addLabel), "New{Enter}");
+    await screen.findByText("New");
+    releaseCreates();
+    await waitFor(() => expect(server.tasks).toHaveLength(4));
+
+    for (const { title, steps, expected } of drags) {
+      // Lets the list load again and dnd-kit settle, as it would between real drags.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      await dragTask(user, title, steps);
+      await waitFor(() => expect(savedOrder(path)).toEqual(expected));
+      await waitFor(() => expect(shownTitles()).toEqual(expected));
+    }
   });
 
   it("restores the order and explains when saving fails", async () => {

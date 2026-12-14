@@ -55,8 +55,10 @@ export default function SortableTaskList({
     // it, React sees no change to undo, so the key makes it render the list afresh.
     <DragDropProvider key={failedMoves} onDragEnd={handleDragEnd}>
       {tasks.map((task, index) => (
+        // Not clientId, which would keep the same card when a new task gets its
+        // real id. dnd-kit never forgets a card's old id, and that stops later drags.
         <SortableTask
-          key={task.clientId ?? task.id}
+          key={task.id}
           task={task}
           index={index}
           {...cardProps}
