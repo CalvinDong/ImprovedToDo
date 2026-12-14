@@ -50,6 +50,7 @@ export function useCreateTaskMutation(
           updatedAtUtc: new Date().toISOString(),
           isOptimistic: true,
           lexoRank: data.lexoRank,
+          weekLexoRank: data.weekLexoRank,
           dueDate: data.dueDate,
           plannedWeekStart: data.plannedWeekStart,
           plannedDate: data.plannedDate,

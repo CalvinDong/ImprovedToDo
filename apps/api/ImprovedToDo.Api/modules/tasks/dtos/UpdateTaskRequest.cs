@@ -16,6 +16,9 @@ public sealed class UpdateTaskRequest
     public DateOnly? PlannedWeekStart { get; set; }
     public DateOnly? PlannedDate { get; set; }
 
+    // When null, the task keeps its place, or goes last if it is new to the week
+    public string? WeekLexoRank { get; set; }
+
     public bool? Completed { get; set; }
     public Guid? TodoListId { get; set; }
 }
@@ -34,5 +37,7 @@ public class UpdateTaskValidator : AbstractValidator<UpdateTaskRequest>
         RuleFor(x => x.PlannedDate)
             .Must((request, date) => TaskPlanRules.IsWithinWeek(date, request.PlannedWeekStart))
             .WithMessage("Planned date must fall within the planned week.");
+        RuleFor(x => x.WeekLexoRank)
+            .Matches(@"^[0-9A-Za-z]+\z");
     }
 }

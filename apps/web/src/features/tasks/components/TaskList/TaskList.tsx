@@ -208,6 +208,7 @@ const TaskList = ({ list }: Props) => {
 
                     <SortableTaskList
                         tasks={sortedTasks}
+                        order="all"
                         allTasks={tasks}
                         today={today}
                         isSortable={sort.field === "default"}

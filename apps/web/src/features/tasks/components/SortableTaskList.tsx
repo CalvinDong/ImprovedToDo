@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { DragDropProvider, type DragEndEvent } from "@dnd-kit/react";
 import { isSortableOperation, useSortable } from "@dnd-kit/react/sortable";
+import type { TaskOrder } from "@todo/contracts";
 import { getDueDate } from "../model/taskPlan";
 import { getTaskMove, type TaskMove } from "../model/taskOrder";
 import type { TaskViewModel } from "../model/taskTypes";
@@ -21,13 +22,16 @@ interface CardProps {
 interface Props extends CardProps {
   /** The tasks to show, in order */
   tasks: TaskViewModel[];
-  /** Every task in the user's own order, including any that aren't shown */
+  /** Which of the user's own orders dragging changes */
+  order: TaskOrder;
+  /** Every task with a place in that order, including any that aren't shown */
   allTasks: TaskViewModel[];
   onMove: (move: TaskMove, options: { onError: () => void }) => void;
 }
 
 export default function SortableTaskList({
   tasks,
+  order,
   allTasks,
   onMove,
   ...cardProps
@@ -40,9 +44,10 @@ export default function SortableTaskList({
     const { source } = event.operation;
     if (!source || source.initialIndex === source.index) return;
 
-    onMove(getTaskMove(allTasks, tasks, source.initialIndex, source.index), {
-      onError: () => setFailedMoves((count) => count + 1),
-    });
+    onMove(
+      getTaskMove(order, allTasks, tasks, source.initialIndex, source.index),
+      { onError: () => setFailedMoves((count) => count + 1) }
+    );
   }
 
   return (

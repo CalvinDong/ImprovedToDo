@@ -40,10 +40,25 @@ export class FakeTaskServer {
     return () => release();
   }
 
-  inOrder() {
+  inOrder(rankField: "lexoRank" | "weekLexoRank" = "lexoRank") {
+    const rankOf = (task: TaskDto) => task[rankField] ?? "";
     return [...this.tasks].sort((a, b) =>
-      a.lexoRank < b.lexoRank ? -1 : a.lexoRank > b.lexoRank ? 1 : 0
+      rankOf(a) < rankOf(b) ? -1 : rankOf(a) > rankOf(b) ? 1 : 0
     );
+  }
+
+  /** Like the API, gives a planned task a place in its week and others none. */
+  private placeInWeek(task: TaskDto, rank?: string, previousWeek?: string | null) {
+    if (!task.plannedWeekStart) {
+      task.weekLexoRank = null;
+    } else if (rank) {
+      task.weekLexoRank = rank;
+    } else if (task.plannedWeekStart !== previousWeek) {
+      const last = this.inOrder("weekLexoRank")
+        .filter((t) => t !== task && t.plannedWeekStart === task.plannedWeekStart)
+        .at(-1);
+      task.weekLexoRank = LexoRank.between(last?.weekLexoRank);
+    }
   }
 
   /** Adds a task that was saved before the page was opened. */
@@ -57,6 +72,7 @@ export class FakeTaskServer {
       updatedAtUtc: "2026-12-01T00:00:00Z",
       ...fields,
     };
+    this.placeInWeek(task, fields.weekLexoRank ?? undefined);
     this.tasks.push(task);
     return task;
   }
@@ -82,6 +98,7 @@ export class FakeTaskServer {
         createdAtUtc: now,
         updatedAtUtc: now,
       };
+      this.placeInWeek(task, body.weekLexoRank);
       this.tasks.push(task);
       return Response.json(task, { status: 201 });
     }
@@ -95,8 +112,10 @@ export class FakeTaskServer {
       // Like the API, only applies the dates when their flag is set.
       const body = JSON.parse(String(init.body)) as UpdateTaskRequest;
       if (body.planSet) {
+        const previousWeek = task.plannedWeekStart;
         task.plannedWeekStart = body.plannedWeekStart;
         task.plannedDate = body.plannedDate;
+        this.placeInWeek(task, body.weekLexoRank, previousWeek);
       }
       if (body.dueDateSet) task.dueDate = body.dueDate;
       return Response.json(task);
@@ -115,10 +134,18 @@ export class FakeTaskServer {
       if ((body.beforeTaskId && !before) || (body.afterTaskId && !after)) {
         return new Response(null, { status: 404 });
       }
-      if (before && after && before.lexoRank >= after.lexoRank) {
+      const rankField = body.order === "week" ? "weekLexoRank" : "lexoRank";
+      const ranks = [before, after].map((task) => task?.[rankField]);
+      const isOutsideWeek = [before, after].some(
+        (task) => task && task.plannedWeekStart !== movedTask.plannedWeekStart
+      );
+      if (
+        (body.order === "week" && (!movedTask.plannedWeekStart || isOutsideWeek)) ||
+        (before && after && ranks[0]! >= ranks[1]!)
+      ) {
         return new Response(null, { status: 400 });
       }
-      movedTask.lexoRank = LexoRank.between(before?.lexoRank, after?.lexoRank);
+      movedTask[rankField] = LexoRank.between(ranks[0], ranks[1]);
       return Response.json(movedTask);
     }
 
@@ -136,6 +163,11 @@ export async function openPage(path: string) {
       </AuthProvider>
     </QueryClientProvider>
   );
+}
+
+/** Moves to another page without reloading the app. */
+export async function goTo(path: string) {
+  await act(() => router.navigate(path));
 }
 
 export function setUpTaskPages(server: FakeTaskServer, now: Date) {

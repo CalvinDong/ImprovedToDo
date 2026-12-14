@@ -19,6 +19,9 @@ export interface TaskPlanDates {
   plannedDate?: string | null
 }
 
+/** The separate orders a task has a place in. */
+export type TaskOrder = 'all' | 'week'
+
 export interface TaskDto extends TaskPlanDates {
   /** A due date the user chose ("YYYY-MM-DD"); when null, the plan implies one */
   dueDate?: string | null
@@ -27,7 +30,10 @@ export interface TaskDto extends TaskPlanDates {
   description?: string | null
   completed: boolean
   listId?: string
+  /** Its place among all tasks */
   lexoRank: string
+  /** Its place among the tasks planned for the same week; null when unplanned */
+  weekLexoRank?: string | null
   tags?: TagDto[]
   connectedTaskIds?: string[]
   subtasks?: SubTaskDto[]
@@ -41,6 +47,8 @@ export interface CreateTaskRequest extends TaskPlanDates {
   description?: string | null
   listId?: string
   lexoRank: string
+  /** When left out, a planned task goes last in its week */
+  weekLexoRank?: string
 }
 
 export interface UpdateTaskRequest extends TaskPlanDates {
@@ -50,11 +58,14 @@ export interface UpdateTaskRequest extends TaskPlanDates {
   dueDate?: string | null
   /** Must be true for the plan dates to be applied */
   planSet?: boolean
+  /** When left out, the task keeps its place, or goes last if it is new to the week */
+  weekLexoRank?: string
   completed?: boolean
   todoListId?: string
 }
 
 export interface UpdateTaskPositionRequest {
+  order: TaskOrder
   beforeTaskId: string | null
   afterTaskId: string | null
 }

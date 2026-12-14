@@ -25,9 +25,9 @@ const visible = [a, b, c];
 
 /** The full list in the order its ranks give after a move. */
 function orderAfter(sourceIndex: number, targetIndex: number, shown = visible) {
-  const move = getTaskMove(all, shown, sourceIndex, targetIndex);
+  const move = getTaskMove("all", all, shown, sourceIndex, targetIndex);
   const ranked = all.map((t) =>
-    t.id === move.taskId ? { ...t, lexoRank: move.lexoRank } : t
+    t.id === move.taskId ? { ...t, lexoRank: move.rank } : t
   );
   expect(new Set(ranked.map((t) => t.lexoRank)).size).toBe(all.length);
   return ranked
@@ -54,25 +54,30 @@ describe("getTaskMove", () => {
   });
 
   it("names the neighbours in the full list, for the server to rank between", () => {
-    expect(getTaskMove(all, visible, 2, 1)).toMatchObject({
+    expect(getTaskMove("all", all, visible, 2, 1)).toMatchObject({
       taskId: "C",
       beforeTaskId: "A",
       afterTaskId: "Hidden",
     });
-    expect(getTaskMove(all, visible, 2, 0)).toMatchObject({
+    expect(getTaskMove("all", all, visible, 2, 0)).toMatchObject({
       beforeTaskId: null,
       afterTaskId: "A",
     });
-    expect(getTaskMove(all, visible, 0, 2)).toMatchObject({
+    expect(getTaskMove("all", all, visible, 0, 2)).toMatchObject({
       beforeTaskId: "C",
       afterTaskId: null,
     });
   });
 
-  it("gives positions in the full list", () => {
-    expect(getTaskMove(all, visible, 2, 1)).toMatchObject({
-      sourceIndex: 4,
-      targetIndex: 1,
-    });
+  it("ranks by the week's own order when moving within a week", () => {
+    const week = [
+      { ...c, weekLexoRank: "U" },
+      { ...a, weekLexoRank: "j" },
+      { ...b, weekLexoRank: "r" },
+    ];
+    const move = getTaskMove("week", week, week, 2, 1);
+
+    expect(move).toMatchObject({ order: "week", beforeTaskId: "C", afterTaskId: "A" });
+    expect(move.rank > "U" && move.rank < "j").toBe(true);
   });
 });

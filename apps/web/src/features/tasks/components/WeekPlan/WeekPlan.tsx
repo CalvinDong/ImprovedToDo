@@ -14,6 +14,7 @@ import {
   getWeekStart,
   toPlanDates,
 } from "../../model/taskPlan";
+import { getWeekTasks } from "../../model/taskOrder";
 import type { AppShellOutletContext, TaskViewModel } from "../../model/taskTypes";
 import PlanSection from "./PlanSection";
 
@@ -66,8 +67,11 @@ export default function WeekPlan({ list }: Props) {
     setSelectedTaskPanelKey(isOpen ? null : task.clientId ?? task.id);
   }
 
+  const weekTasks = getWeekTasks(tasks, weekStart);
+
   const sectionProps = {
-    allTasks: tasks,
+    order: "week" as const,
+    allTasks: weekTasks,
     today,
     onMove: reorderTaskMutation.mutate,
     onOpen: toggleTaskPanel,
@@ -112,7 +116,7 @@ export default function WeekPlan({ list }: Props) {
         subtitle={formatDate(today, { weekday: "long", ...dayAndMonth })}
         emptyText="Nothing planned for today. Add a task, or open one from this week and set it to Today."
         addLabel="Add a task for today"
-        tasks={tasks.filter((task) => getTaskPlan(task, today) === "today")}
+        tasks={weekTasks.filter((task) => getTaskPlan(task, today) === "today")}
         onAdd={(title, openPanel) =>
           addTaskMutation.addTask(title, openPanel, toPlanDates("today", today))
         }
@@ -124,7 +128,7 @@ export default function WeekPlan({ list }: Props) {
         subtitle={`${formatDate(weekStart, dayAndMonth)} – ${formatDate(addDays(weekStart, 6), dayAndMonth)}`}
         emptyText="Nothing else planned for this week."
         addLabel="Add a task for this week"
-        tasks={tasks.filter((task) => getTaskPlan(task, today) === "week")}
+        tasks={weekTasks.filter((task) => getTaskPlan(task, today) === "week")}
         onAddToToday={(taskId) => planTaskMutation.planTask(taskId, "today")}
         collapse={{ isCollapsed: isWeekCollapsed, onToggle: toggleWeekSection }}
         onAdd={(title, openPanel) =>

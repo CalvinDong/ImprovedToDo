@@ -454,6 +454,26 @@ namespace ImprovedToDo.Api.Migrations
                     b.ToTable("Tags");
                 });
 
+            modelBuilder.Entity("TaskPlan", b =>
+                {
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LexoRank")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("PlannedDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("TaskId");
+
+                    b.ToTable("TaskPlans");
+                });
+
             modelBuilder.Entity("TodoItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -475,12 +495,6 @@ namespace ImprovedToDo.Api.Migrations
                     b.Property<string>("LexoRank")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<DateOnly?>("PlannedDate")
-                        .HasColumnType("date");
-
-                    b.Property<DateOnly?>("PlannedWeekStart")
-                        .HasColumnType("date");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -659,6 +673,15 @@ namespace ImprovedToDo.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TaskPlan", b =>
+                {
+                    b.HasOne("TodoItem", null)
+                        .WithOne("Plan")
+                        .HasForeignKey("TaskPlan", "TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TodoItem", b =>
                 {
                     b.HasOne("TodoList", "TodoList")
@@ -737,6 +760,8 @@ namespace ImprovedToDo.Api.Migrations
 
             modelBuilder.Entity("TodoItem", b =>
                 {
+                    b.Navigation("Plan");
+
                     b.Navigation("SubItems");
 
                     b.Navigation("TodoItemTags");

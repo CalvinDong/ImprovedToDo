@@ -1,7 +1,6 @@
-import { arrayMove } from "@dnd-kit/helpers";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateTaskPosition } from "../api/taskApi";
-import type { TaskMove } from "../model/taskOrder";
+import { RANK_FIELDS, sortByOrder, type TaskMove } from "../model/taskOrder";
 import type { TaskViewModel } from "../model/taskTypes";
 
 type ReorderTaskContext = {
@@ -18,30 +17,24 @@ export function useReorderTaskMutation(list: string) {
     TaskMove,
     ReorderTaskContext
   >({
-    mutationFn: ({ taskId, beforeTaskId, afterTaskId }) =>
-      updateTaskPosition(list, taskId, { beforeTaskId, afterTaskId }),
+    mutationFn: ({ taskId, order, beforeTaskId, afterTaskId }) =>
+      updateTaskPosition(list, taskId, { order, beforeTaskId, afterTaskId }),
 
-    onMutate: async ({ taskId, sourceIndex, targetIndex, lexoRank }) => {
+    onMutate: async ({ taskId, order, rank }) => {
       await queryClient.cancelQueries({ queryKey });
 
       const previousTasks =
         queryClient.getQueryData<TaskViewModel[]>(queryKey);
 
       queryClient.setQueryData<TaskViewModel[]>(queryKey, (old = []) => {
-        if (
-          sourceIndex < 0 ||
-          sourceIndex >= old.length ||
-          targetIndex < 0 ||
-          targetIndex >= old.length
-        ) {
-          return old;
-        }
-
-        return arrayMove(old, sourceIndex, targetIndex).map((task) =>
+        const tasks = old.map((task) =>
           task.id === taskId
-            ? { ...task, lexoRank, isOptimistic: true }
+            ? { ...task, [RANK_FIELDS[order]]: rank, isOptimistic: true }
             : task
         );
+
+        // The list is always kept in the order of all tasks.
+        return order === "all" ? sortByOrder(tasks, "all") : tasks;
       });
 
       return { previousTasks };

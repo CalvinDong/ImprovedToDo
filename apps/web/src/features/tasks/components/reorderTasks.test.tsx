@@ -1,9 +1,10 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   dragTask,
   FakeTaskServer,
+  goTo,
   openPage,
   setUpTaskPages,
   shownTitles,
@@ -17,7 +18,11 @@ const TODAY = { ...THIS_WEEK, plannedDate: "2026-12-16" };
 let server: FakeTaskServer;
 let user: UserEvent;
 
-const savedOrder = () => server.inOrder().map((task) => task.title);
+/** The order the server has for a page. */
+const savedOrder = (path: string) =>
+  server
+    .inOrder(path === "/the-week" ? "weekLexoRank" : "lexoRank")
+    .map((task) => task.title);
 const section = (name: string) => screen.getByRole("region", { name });
 
 async function reopenPage(path: string) {
@@ -52,7 +57,7 @@ describe.each([
   ])("saves the order when a task is dragged %s", async (_name, title, steps, expected) => {
     await dragTask(user, title, steps);
 
-    await waitFor(() => expect(savedOrder()).toEqual(expected));
+    await waitFor(() => expect(savedOrder(path)).toEqual(expected));
     await waitFor(() => expect(shownTitles()).toEqual(expected));
 
     await reopenPage(path);
@@ -68,33 +73,108 @@ describe.each([
       "could not be moved"
     );
     await waitFor(() => expect(shownTitles()).toEqual(["One", "Two", "Three"]));
-    expect(savedOrder()).toEqual(["One", "Two", "Three"]);
+    expect(savedOrder(path)).toEqual(["One", "Two", "Three"]);
   });
 });
 
-describe("The Week and All Tasks share one order", () => {
-  it("places a task correctly when hidden tasks sit between the visible ones", async () => {
-    // Unplanned has the rank halfway between One and Two.
-    server.seed("One", { ...THIS_WEEK, lexoRank: "U" });
-    server.seed("Unplanned", { lexoRank: "b" });
-    server.seed("Two", { ...THIS_WEEK, lexoRank: "j" });
-    server.seed("For today", { ...TODAY, lexoRank: "r" });
-    server.seed("Three", { ...THIS_WEEK, lexoRank: "v" });
-    await openPage("/the-week");
+describe("The Week and All Tasks have separate orders", () => {
+  async function open(path: string) {
+    await openPage(path);
     await screen.findByText("One");
+  }
+
+  it.each([
+    { moved: "/the-week", other: "/all-tasks" },
+    { moved: "/all-tasks", other: "/the-week" },
+  ])("dragging on $moved leaves $other as it was", async ({ moved, other }) => {
+    for (const title of ["One", "Two", "Three"]) server.seed(title, THIS_WEEK);
+    await open(moved);
+
+    await dragTask(user, "Three", -2);
+    await waitFor(() => expect(shownTitles()).toEqual(["Three", "One", "Two"]));
+    await waitFor(() =>
+      expect(savedOrder(moved)).toEqual(["Three", "One", "Two"])
+    );
+
+    // Both straight away, and after loading everything from the server again.
+    await goTo(other);
+    await waitFor(() => expect(shownTitles()).toEqual(["One", "Two", "Three"]));
+    await reopenPage(other);
+    expect(shownTitles()).toEqual(["One", "Two", "Three"]);
+    await reopenPage(moved);
+    expect(shownTitles()).toEqual(["Three", "One", "Two"]);
+  });
+
+  it("places a task correctly when the other section's tasks sit between", async () => {
+    // For today has the rank halfway between One and Two.
+    server.seed("One", { ...THIS_WEEK, weekLexoRank: "U" });
+    server.seed("For today", { ...TODAY, weekLexoRank: "b" });
+    server.seed("Two", { ...THIS_WEEK, weekLexoRank: "j" });
+    server.seed("Three", { ...THIS_WEEK, weekLexoRank: "r" });
+    server.seed("Last week", { plannedWeekStart: "2026-12-07", weekLexoRank: "c" });
+    await open("/the-week");
 
     await dragTask(user, "Three", -1);
 
-    const expected = ["One", "Three", "Unplanned", "Two", "For today"];
-    await waitFor(() => expect(savedOrder()).toEqual(expected));
-    expect(new Set(server.tasks.map((task) => task.lexoRank)).size).toBe(5);
     await waitFor(() =>
-      expect(shownTitles(section("This week"))).toEqual(["One", "Three", "Two"])
+      expect(
+        savedOrder("/the-week").filter((title) => title !== "Last week")
+      ).toEqual(["One", "Three", "For today", "Two"])
     );
+    expect(new Set(server.tasks.map((task) => task.weekLexoRank)).size).toBe(5);
+    expect(shownTitles(section("This week"))).toEqual(["One", "Three", "Two"]);
     expect(shownTitles(section("Today"))).toEqual(["For today"]);
+  });
 
+  it("adds new tasks last on both pages", async () => {
+    // A rank at the end of All Tasks would come before One on The Week.
+    server.seed("One", { ...THIS_WEEK, lexoRank: "A", weekLexoRank: "r" });
+    server.seed("Two", { ...THIS_WEEK, lexoRank: "B", weekLexoRank: "U" });
+    await open("/the-week");
+
+    const input = screen.getByPlaceholderText("Add a task for this week");
+    await user.type(input, "Three{Enter}Four{Enter}");
+    await waitFor(() => expect(server.tasks).toHaveLength(4));
+
+    await reopenPage("/the-week");
+    expect(shownTitles()).toEqual(["Two", "One", "Three", "Four"]);
     await reopenPage("/all-tasks");
-    expect(shownTitles()).toEqual(expected);
+    expect(shownTitles()).toEqual(["One", "Two", "Three", "Four"]);
+  });
+});
+
+describe("Changing a task's plan", () => {
+  beforeEach(async () => {
+    server.seed("One", { ...THIS_WEEK, dueDate: "2026-12-16" });
+    server.seed("Two", TODAY);
+    server.seed("Three", TODAY);
+    server.seed("Four", THIS_WEEK);
+    await openPage("/the-week");
+    await screen.findByText("One");
+  });
+
+  it("puts a task added to Today last there, and leaves All Tasks alone", async () => {
+    await user.click(screen.getByRole("button", { name: 'Add "One" to Today' }));
+
+    const expected = ["Two", "Three", "One"];
+    await waitFor(() => expect(shownTitles(section("Today"))).toEqual(expected));
+    await waitFor(() => expect(server.tasks[0].plannedDate).toBe("2026-12-16"));
+
+    await reopenPage("/the-week");
+    expect(shownTitles(section("Today"))).toEqual(expected);
+    await reopenPage("/all-tasks");
+    expect(shownTitles()).toEqual(["One", "Two", "Three", "Four"]);
+  });
+
+  it("keeps a task's place when its due date changes but its section doesn't", async () => {
+    await user.click(screen.getByText("One"));
+    fireEvent.change(await screen.findByLabelText("Due date"), {
+      target: { value: "2026-12-18" },
+    });
+
+    await waitFor(() => expect(server.tasks[0].plannedDate).toBe("2026-12-18"));
+    await reopenPage("/the-week");
+    expect(shownTitles(section("This week"))).toEqual(["One", "Four"]);
   });
 });
 
