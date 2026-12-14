@@ -1,5 +1,5 @@
 //using Microsoft.Extensions.DependencyInjection;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 public static class SwaggerExtensions
 {
@@ -33,20 +33,14 @@ public static class SwaggerExtensions
         }
       });
 
-      options.AddSecurityRequirement(new OpenApiSecurityRequirement
-        {
+      options.AddSecurityRequirement(document =>
+      new OpenApiSecurityRequirement
+      {
           {
-            new OpenApiSecurityScheme
-            {
-              Reference = new OpenApiReference
-              {
-                  Type = ReferenceType.SecurityScheme,
-                  Id = "oauth2"
-              }
-            },
-            new[] { "api" }
+              new OpenApiSecuritySchemeReference("oauth2", document),
+              new List<string> { "api" }
           }
-        });
+      });
     });
 
     return services;

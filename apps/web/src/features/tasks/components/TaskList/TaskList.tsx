@@ -334,9 +334,9 @@ const TaskList = ({ list }: Props) => {
                             </div>
                             <button
                                 type="button"
-                                className="group flex h-4 w-full shrink-0 cursor-n-resize items-center justify-center bg-base-300
-                                           transition-colors hover:bg-base-content/25
-                                           focus-visible:bg-base-content/25 focus-visible:outline-none"
+                                className="group flex h-4 w-full shrink-0 cursor-n-resize items-center justify-center bg-neutral-300
+                                           transition-colors hover:bg-neutral-200
+                                           focus-visible:bg-primary-content/25 focus-visible:outline-none"
                                 aria-label="Close quick add"
                                 onClick={() => setIsQuickAddOpen(false)}
                             >
@@ -346,9 +346,9 @@ const TaskList = ({ list }: Props) => {
                     ) : (
                         <button
                             type="button"
-                            className="group flex h-5 w-full items-center justify-center rounded-sm border border-base-content/15
-                                       text-base-content/0 transition-colors hover:border-primary hover:bg-primary-content
-                                       hover:text-primary focus-visible:border-primary focus-visible:bg-primary-content
+                            className="group flex h-5 w-full items-center justify-center rounded-sm bg-neutral-200 text-neutral-600
+                                       transition-colors hover:border-primary hover:bg-neutral-300
+                                       hover:text-neutral-800 focus-visible:border-primary focus-visible:bg-neutral-300
                                        focus-visible:text-primary focus-visible:outline-none"
                             aria-label="Add a new task at the top of the list"
                             onClick={() => setIsQuickAddOpen(true)}
@@ -407,7 +407,6 @@ const TaskList = ({ list }: Props) => {
                         />
                     </TaskCard>
                 </div>
-                <button className="btn" onClick={() => console.log(tasks)}></button>
             </div>
         </AnimatePresence>
     );
