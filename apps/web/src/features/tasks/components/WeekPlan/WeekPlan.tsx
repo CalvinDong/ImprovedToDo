@@ -44,7 +44,15 @@ export default function WeekPlan({ list }: Props) {
   const { data: tasks = [], isLoading, isError, error } = useQuery(
     tasksQueryOptions(list)
   );
-  const createTaskMutation = useCreateTaskMutation(list);
+  // A task opened while it is still being created is selected by its client id.
+  const createTaskMutation = useCreateTaskMutation(list, {
+    onSuccess: (newTask, { clientId }) =>
+      setSelectedTaskId((current) => (current === clientId ? newTask.id : current)),
+    onError: (_error, { clientId }) => {
+      setSelectedTaskId((current) => (current === clientId ? null : current));
+      setSelectedTaskPanelKey((current) => (current === clientId ? null : current));
+    },
+  });
   const completeTaskMutation = useCompleteTaskMutation(list);
 
   if (isLoading) {
@@ -55,9 +63,16 @@ export default function WeekPlan({ list }: Props) {
     return <div>{error instanceof Error ? error.message : "Failed to load tasks."}</div>;
   }
 
-  function addTask(title: string, plan: TaskPlan) {
+  function addTask(title: string, plan: TaskPlan, openPanel: boolean) {
+    const clientId = crypto.randomUUID();
+
+    if (openPanel) {
+      setSelectedTaskId(clientId);
+      setSelectedTaskPanelKey(clientId);
+    }
+
     createTaskMutation.mutate({
-      clientId: crypto.randomUUID(),
+      clientId,
       title,
       description: null,
       listId: "",
@@ -119,7 +134,7 @@ export default function WeekPlan({ list }: Props) {
         emptyText="Nothing planned for today. Add a task, or open one from this week and set it to Today."
         addLabel="Add a task for today"
         tasks={tasks.filter((task) => getTaskPlan(task, today) === "today")}
-        onAdd={(title) => addTask(title, "today")}
+        onAdd={(title, openPanel) => addTask(title, "today", openPanel)}
         {...sectionProps}
       />
 
@@ -130,7 +145,7 @@ export default function WeekPlan({ list }: Props) {
         addLabel="Add a task for this week"
         tasks={tasks.filter((task) => getTaskPlan(task, today) === "week")}
         collapse={{ isCollapsed: isWeekCollapsed, onToggle: toggleWeekSection }}
-        onAdd={(title) => addTask(title, "week")}
+        onAdd={(title, openPanel) => addTask(title, "week", openPanel)}
         {...sectionProps}
       />
     </div>

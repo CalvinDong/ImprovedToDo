@@ -13,7 +13,7 @@ interface Props {
   today: string;
   /** Leave out for a section that is always open */
   collapse?: { isCollapsed: boolean; onToggle: () => void };
-  onAdd: (title: string) => void;
+  onAdd: (title: string, openPanel: boolean) => void;
   onOpen: (task: TaskViewModel) => void;
   onComplete: (taskId: string, completed: boolean) => void;
 }
@@ -161,7 +161,7 @@ export default function PlanSection({
               if (e.key !== "Enter") return;
               const value = e.currentTarget.value.trim();
               if (!value) return;
-              onAdd(value);
+              onAdd(value, e.shiftKey);
               e.currentTarget.value = "";
             }}
           />
