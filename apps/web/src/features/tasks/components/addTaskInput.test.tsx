@@ -1,71 +1,17 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { RouterProvider } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CreateTaskRequest, TaskDto } from "@todo/contracts";
-import { AuthProvider } from "../../auth/authContext";
-import { router } from "../../../router";
+import { screen, waitFor, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  FakeTaskServer,
+  openPage,
+  setUpTaskPages,
+  tearDownTaskPages,
+} from "./testUtils";
 
 // These tests render the real pages, layout and side panel. Only the server is
 // fake, so they cover every place a task can be added from.
 
-// jsdom has no layout, so it lacks this. dnd-kit needs it as soon as it loads,
-// so it has to be defined before the imports run.
-vi.hoisted(() => {
-  globalThis.ResizeObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-});
-
 const SHIFT_ENTER = "{Shift>}{Enter}{/Shift}";
-
-/** An in-memory stand-in for the tasks API. */
-class FakeTaskServer {
-  tasks: TaskDto[] = [];
-  created: CreateTaskRequest[] = [];
-  failCreates = false;
-  private gate = Promise.resolve();
-
-  /** Keeps create requests waiting until the returned function is called. */
-  holdCreates() {
-    let release = () => {};
-    this.gate = new Promise((resolve) => {
-      release = resolve;
-    });
-    return () => release();
-  }
-
-  handle = async (input: RequestInfo | URL, init: RequestInit = {}) => {
-    const request = `${init.method ?? "GET"} ${String(input)}`;
-
-    if (request === "GET https://api.test/tasks") {
-      return Response.json(this.tasks);
-    }
-
-    if (request === "POST https://api.test/tasks") {
-      const body = JSON.parse(String(init.body)) as CreateTaskRequest;
-      this.created.push(body);
-      await this.gate;
-      if (this.failCreates) return new Response(null, { status: 500 });
-
-      const now = new Date().toISOString();
-      const task: TaskDto = {
-        ...body,
-        id: `server-${this.tasks.length + 1}`,
-        completed: false,
-        createdAtUtc: now,
-        updatedAtUtc: now,
-      };
-      this.tasks.push(task);
-      return Response.json(task, { status: 201 });
-    }
-
-    throw new Error(`Unexpected request: ${request}`);
-  };
-}
 
 type Field = {
   name: string;
@@ -123,17 +69,6 @@ const fields: Field[] = [
 let server: FakeTaskServer;
 let user: UserEvent;
 
-async function openPage(path: string) {
-  await router.navigate(path);
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </QueryClientProvider>
-  );
-}
-
 const queryPanel = () => screen.queryByRole("group", { name: "Plan task for" });
 
 /** Whether the layout gives the side panel any width, even if it's empty. */
@@ -157,21 +92,11 @@ async function expectPanelShows(title: string, selectedPlan: string) {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 16, 10) });
-  // The layout converts its column widths to rem.
-  document.documentElement.style.fontSize = "16px";
   server = new FakeTaskServer();
-  vi.stubGlobal("fetch", server.handle);
-  localStorage.setItem("access_token", "test-token");
-  user = userEvent.setup();
+  user = setUpTaskPages(server, new Date(2026, 11, 16, 10));
 });
 
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
+afterEach(tearDownTaskPages);
 
 describe.each(fields)("$name", (field) => {
   it("adds the task on Enter without opening the side panel", async () => {

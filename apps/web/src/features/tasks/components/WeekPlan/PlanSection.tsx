@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { getDueDate } from "../../model/taskPlan";
 import type { TaskViewModel } from "../../model/taskTypes";
 import TaskCard from "../TaskList/TaskCard";
 import AddTaskInput from "../AddTaskInput";
@@ -15,6 +16,8 @@ interface Props {
   /** Leave out for a section that is always open */
   collapse?: { isCollapsed: boolean; onToggle: () => void };
   onAdd: (title: string, openPanel: boolean) => void;
+  /** When given, tasks that are due or overdue are flagged and can be added to today */
+  onAddToToday?: (taskId: string) => void;
   onOpen: (task: TaskViewModel) => void;
   onComplete: (taskId: string, completed: boolean) => void;
 }
@@ -28,6 +31,7 @@ export default function PlanSection({
   today,
   collapse,
   onAdd,
+  onAddToToday,
   onOpen,
   onComplete,
 }: Props) {
@@ -119,6 +123,8 @@ export default function PlanSection({
         {tasks.map((task) => {
           // Until the server responds, the task only has a temporary client id.
           const isBeingCreated = task.id === task.clientId;
+          const dueDate = getDueDate(task, today);
+          const isDue = !task.completed && dueDate !== null && dueDate <= today;
 
           return (
             <TaskCard
@@ -135,15 +141,36 @@ export default function PlanSection({
                     if (!isBeingCreated) onComplete(task.id, checked);
                   }}
                 />
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={`card-title hover:cursor-default whitespace-pre-wrap wrap-anywhere leading-tight ${
-                      task.completed ? "text-base-content/50 line-through" : ""
-                    }`}
-                  >
-                    {task.title}
-                  </p>
-                  <DueDateLabel task={task} today={today} />
+                {/* The button drops below the title when there is little room. */}
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                  <div className="min-w-0 grow basis-32">
+                    <p
+                      className={`card-title hover:cursor-default whitespace-pre-wrap wrap-anywhere leading-tight ${
+                        task.completed ? "text-base-content/50 line-through" : ""
+                      }`}
+                    >
+                      {task.title}
+                    </p>
+                    <DueDateLabel
+                      task={task}
+                      today={today}
+                      highlightDueToday={!!onAddToToday}
+                    />
+                  </div>
+                  {onAddToToday && isDue && (
+                    <button
+                      type="button"
+                      className="btn btn-sm shrink-0"
+                      aria-label={`Add "${task.title}" to Today`}
+                      disabled={isBeingCreated}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onAddToToday(task.id);
+                      }}
+                    >
+                      Add to Today
+                    </button>
+                  )}
                 </div>
               </div>
             </TaskCard>

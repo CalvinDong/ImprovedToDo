@@ -4,6 +4,8 @@ import type { TaskViewModel } from "../model/taskTypes";
 interface Props {
   task: TaskViewModel;
   today: string;
+  /** Also show a task that is due today in red */
+  highlightDueToday?: boolean;
 }
 
 function formatDueDate(dueDate: string, today: string) {
@@ -19,7 +21,7 @@ function formatDueDate(dueDate: string, today: string) {
     .replace(",", "");
 }
 
-export default function DueDateLabel({ task, today }: Props) {
+export default function DueDateLabel({ task, today, highlightDueToday }: Props) {
   const dueDate = getDueDate(task, today);
   if (!dueDate) return null;
 
@@ -33,8 +35,14 @@ export default function DueDateLabel({ task, today }: Props) {
     );
   }
 
+  const isHighlighted = highlightDueToday && !task.completed && dueDate === today;
+
   return (
-    <span className="text-xs text-base-content/60">
+    <span
+      className={`text-xs ${
+        isHighlighted ? "font-semibold text-error" : "text-base-content/60"
+      }`}
+    >
       Due {dueDate === today ? "today" : formatDueDate(dueDate, today)}
     </span>
   );

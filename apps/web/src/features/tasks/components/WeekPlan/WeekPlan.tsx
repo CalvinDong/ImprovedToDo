@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { tasksQueryOptions } from "../../api/taskQueries";
 import { useAddTask } from "../../hooks/useAddTask";
 import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation";
+import { usePlanTask } from "../../hooks/usePlanTask";
 import { useToday } from "../../hooks/useToday";
 import {
   addDays,
@@ -41,6 +42,7 @@ export default function WeekPlan({ list }: Props) {
   );
   const addTaskMutation = useAddTask(list);
   const completeTaskMutation = useCompleteTaskMutation(list);
+  const planTaskMutation = usePlanTask(list, today);
 
   if (isLoading) {
     return <div>Loading tasks...</div>;
@@ -71,9 +73,11 @@ export default function WeekPlan({ list }: Props) {
 
   const errorMessage = addTaskMutation.isError
     ? "The task could not be added. Please try again."
-    : completeTaskMutation.isError
-      ? "The task could not be updated. Please try again."
-      : null;
+    : planTaskMutation.isError
+      ? "The task could not be moved. Please try again."
+      : completeTaskMutation.isError
+        ? "The task could not be updated. Please try again."
+        : null;
 
   const dayAndMonth = { day: "numeric", month: "short" } as const;
 
@@ -89,6 +93,7 @@ export default function WeekPlan({ list }: Props) {
             className="btn btn-sm"
             onClick={() => {
               addTaskMutation.reset();
+              planTaskMutation.reset();
               completeTaskMutation.reset();
             }}
           >
@@ -115,6 +120,7 @@ export default function WeekPlan({ list }: Props) {
         emptyText="Nothing else planned for this week."
         addLabel="Add a task for this week"
         tasks={tasks.filter((task) => getTaskPlan(task, today) === "week")}
+        onAddToToday={(taskId) => planTaskMutation.planTask(taskId, "today")}
         collapse={{ isCollapsed: isWeekCollapsed, onToggle: toggleWeekSection }}
         onAdd={(title, openPanel) =>
           addTaskMutation.addTask(title, openPanel, toPlanDates("week", today))
