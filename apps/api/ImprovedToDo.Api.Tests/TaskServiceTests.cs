@@ -142,6 +142,36 @@ public sealed class TaskServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetTasks_OrdersRanksWithCapitalsBeforeLowercase()
+    {
+        await SeedTask("user-1", "Third", "j");
+        await SeedTask("user-1", "Second", "U");
+        await SeedTask("user-1", "First", "9");
+
+        var results = await _service.GetTasks(new GetTasksQuery(), "user-1", default);
+
+        Assert.Equal(["First", "Second", "Third"], results.Select(x => x.Title));
+    }
+
+    [Fact]
+    public async Task UpdatePosition_IsReflectedInTheOrderTasksAreListed()
+    {
+        var first = await SeedTask("user-1", "First", "U");
+        var second = await SeedTask("user-1", "Second", "j");
+        var moving = await SeedTask("user-1", "Moving", "r");
+
+        await _service.UpdateTasksPosition(new UpdateTaskPositionRequest
+        {
+            BeforeTaskId = first.Id,
+            AfterTaskId = second.Id
+        }, moving.Id, "user-1", default);
+        _database.Context.ChangeTracker.Clear();
+
+        var results = await _service.GetTasks(new GetTasksQuery(), "user-1", default);
+        Assert.Equal(["First", "Moving", "Second"], results.Select(x => x.Title));
+    }
+
+    [Fact]
     public async Task GetAnotherUsersTask_ReturnsNotFoundWithoutLeakingIt()
     {
         var task = await SeedTask("owner", "Private", "n");

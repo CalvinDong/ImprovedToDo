@@ -5,6 +5,7 @@ import { tasksQueryOptions } from "../../api/taskQueries";
 import { useAddTask } from "../../hooks/useAddTask";
 import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation";
 import { usePlanTask } from "../../hooks/usePlanTask";
+import { useReorderTaskMutation } from "../../hooks/useReorderTaskMutation";
 import { useToday } from "../../hooks/useToday";
 import {
   addDays,
@@ -43,6 +44,7 @@ export default function WeekPlan({ list }: Props) {
   const addTaskMutation = useAddTask(list);
   const completeTaskMutation = useCompleteTaskMutation(list);
   const planTaskMutation = usePlanTask(list, today);
+  const reorderTaskMutation = useReorderTaskMutation(list);
 
   if (isLoading) {
     return <div>Loading tasks...</div>;
@@ -65,7 +67,9 @@ export default function WeekPlan({ list }: Props) {
   }
 
   const sectionProps = {
+    allTasks: tasks,
     today,
+    onMove: reorderTaskMutation.mutate,
     onOpen: toggleTaskPanel,
     onComplete: (id: string, completed: boolean) =>
       completeTaskMutation.mutate({ id, completed: { completed } }),
@@ -73,7 +77,7 @@ export default function WeekPlan({ list }: Props) {
 
   const errorMessage = addTaskMutation.isError
     ? "The task could not be added. Please try again."
-    : planTaskMutation.isError
+    : planTaskMutation.isError || reorderTaskMutation.isError
       ? "The task could not be moved. Please try again."
       : completeTaskMutation.isError
         ? "The task could not be updated. Please try again."
@@ -94,6 +98,7 @@ export default function WeekPlan({ list }: Props) {
             onClick={() => {
               addTaskMutation.reset();
               planTaskMutation.reset();
+              reorderTaskMutation.reset();
               completeTaskMutation.reset();
             }}
           >

@@ -69,11 +69,16 @@ public class TaskService : ITaskService
             tasksQuery = tasksQuery.Where(x => x.Title.Contains(query.Search) || 
                                                (x.Description != null && x.Description.Contains(query.Search)));
         
-        return await tasksQuery
-            .OrderBy(x => x.LexoRank)
-            .ThenBy(x => x.CreatedAt)
+        var tasks = await tasksQuery
             .Select(TaskResponse.Projection)
             .ToListAsync(ct);
+
+        // Sorted here because ranks need an ordinal comparison, and the database's
+        // collation may not put capitals before lowercase letters.
+        return tasks
+            .OrderBy(x => x.LexoRank, StringComparer.Ordinal)
+            .ThenBy(x => x.CreatedAtUtc)
+            .ToList();
     }
 
     public async Task<TaskResponse> GetTaskById(Guid id, string userId, CancellationToken ct)

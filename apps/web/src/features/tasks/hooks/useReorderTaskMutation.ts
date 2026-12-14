@@ -1,16 +1,8 @@
 import { arrayMove } from "@dnd-kit/helpers";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateTaskPosition } from "../api/taskApi";
+import type { TaskMove } from "../model/taskOrder";
 import type { TaskViewModel } from "../model/taskTypes";
-
-type ReorderTaskInput = {
-  taskId: string;
-  sourceIndex: number;
-  targetIndex: number;
-  lexoRank: string;
-  beforeTaskId: string | null;
-  afterTaskId: string | null;
-};
 
 type ReorderTaskContext = {
   previousTasks?: TaskViewModel[];
@@ -23,7 +15,7 @@ export function useReorderTaskMutation(list: string) {
   return useMutation<
     TaskViewModel,
     Error,
-    ReorderTaskInput,
+    TaskMove,
     ReorderTaskContext
   >({
     mutationFn: ({ taskId, beforeTaskId, afterTaskId }) =>
