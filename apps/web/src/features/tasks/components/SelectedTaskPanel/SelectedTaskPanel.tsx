@@ -292,7 +292,7 @@ export default function SelectedTaskPanel({
                     animate={{ x: "0rem", opacity: 1 }}
                     exit={{ x: "2rem", opacity: 0 }}
                     transition={{ duration: 0.25 }}
-                    className="text-md bg-transparent"
+                    className="text-sm bg-transparent"
                 >
                     <textarea
                         className={`font-normal resize-none overflow-hidden whitespace-pre-wrap wrap-break-words outline-none bg-transparent w-full  

@@ -118,12 +118,15 @@ function SortableTask({
               >
                 {task.title}
               </p>
-              <DueDateLabel
-                task={task}
-                today={today}
-                highlightDueToday={!!onAddToToday}
-              />
-              <TaskProgress task={task} />
+              {/* The progress drops below the date when the card is too narrow. */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <DueDateLabel
+                  task={task}
+                  today={today}
+                  highlightDueToday={!!onAddToToday}
+                />
+                <TaskProgress task={task} />
+              </div>
             </div>
             {onAddToToday && isDue && (
               <button

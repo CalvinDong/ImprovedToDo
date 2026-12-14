@@ -95,23 +95,33 @@ export default function SubtaskList({ list, task, today, disabled }: Props) {
         </ul>
       </DragDropProvider>
 
-      <input
-        type="text"
-        className="input input-sm w-full"
-        aria-label="Add a subtask"
-        placeholder="Add a subtask"
-        maxLength={MAX_TITLE_LENGTH}
-        value={newTitle}
-        disabled={disabled}
-        onChange={(e) => setNewTitle(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            addSubtask();
-          }
-          if (e.key === "Escape") setNewTitle("");
-        }}
-      />
+      {/* Plain like the notes field rather than a boxed input, and in line
+          with the rest of the panel. */}
+      <label className="flex cursor-text items-start gap-1.5 py-1.5">
+        <span
+          className="flex size-5 shrink-0 items-center justify-center text-base-content/40"
+          aria-hidden="true"
+        >
+          +
+        </span>
+        <input
+          type="text"
+          className="min-w-0 flex-1 bg-transparent p-0 text-sm leading-5 outline-none disabled:cursor-not-allowed"
+          aria-label="Add a subtask"
+          placeholder="Add a subtask"
+          maxLength={MAX_TITLE_LENGTH}
+          value={newTitle}
+          disabled={disabled}
+          onChange={(e) => setNewTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addSubtask();
+            }
+            if (e.key === "Escape") setNewTitle("");
+          }}
+        />
+      </label>
     </section>
   );
 }
