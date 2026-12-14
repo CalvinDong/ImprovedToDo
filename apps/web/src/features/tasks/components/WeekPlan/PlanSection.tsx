@@ -1,9 +1,12 @@
-import { useId, type ComponentProps } from "react";
+import { useId, useState, type ComponentProps } from "react";
+import { DEFAULT_SORT, sortTasks } from "../../model/taskSort";
 import TaskCard from "../TaskList/TaskCard";
 import AddTaskInput from "../AddTaskInput";
 import SortableTaskList from "../SortableTaskList";
+import TaskSortDropdown from "../TaskSortDropdown";
 
-interface Props extends ComponentProps<typeof SortableTaskList> {
+interface Props
+  extends Omit<ComponentProps<typeof SortableTaskList>, "isSortable"> {
   title: string;
   subtitle: string;
   emptyText: string;
@@ -19,17 +22,19 @@ export default function PlanSection({
   emptyText,
   addLabel,
   tasks,
+  today,
   collapse,
   onAdd,
   ...listProps
 }: Props) {
   const contentId = useId();
+  const [sort, setSort] = useState(DEFAULT_SORT);
   const completedCount = tasks.filter((task) => task.completed).length;
   const isAllDone = tasks.length > 0 && completedCount === tasks.length;
 
   return (
     <section className="flex flex-col gap-3" aria-label={title}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h2 className="text-2xl font-bold">
             {collapse ? (
@@ -66,35 +71,40 @@ export default function PlanSection({
           </h2>
           <span className="text-sm text-base-content/60">{subtitle}</span>
         </div>
-        <div className="shrink-0 text-sm">
-          {tasks.length > 0 && !isAllDone && (
-            <span className="text-base-content/60">
-              {completedCount} of {tasks.length} done
-            </span>
-          )}
-          {/* Always rendered, so screen readers announce the text when it appears. */}
-          <span role="status">
-            {isAllDone && (
-              <span className="flex items-center gap-1 font-semibold text-green-700 dark:text-green-400">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  strokeWidth={2}
-                  stroke="currentColor"
-                  className="size-5 shrink-0"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-                  />
-                </svg>
-                All done
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2 text-sm">
+          <div>
+            {tasks.length > 0 && !isAllDone && (
+              <span className="text-base-content/60">
+                {completedCount} of {tasks.length} done
               </span>
             )}
-          </span>
+            {/* Always rendered, so screen readers announce the text when it appears. */}
+            <span role="status">
+              {isAllDone && (
+                <span className="flex items-center gap-1 font-semibold text-green-700 dark:text-green-400">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={2}
+                    stroke="currentColor"
+                    className="size-5 shrink-0"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+                    />
+                  </svg>
+                  All done
+                </span>
+              )}
+            </span>
+          </div>
+          {tasks.length > 0 && !collapse?.isCollapsed && (
+            <TaskSortDropdown label={title} sort={sort} onSortChange={setSort} />
+          )}
         </div>
       </div>
 
@@ -108,7 +118,12 @@ export default function PlanSection({
           <p className="text-sm text-base-content/60">{emptyText}</p>
         )}
 
-        <SortableTaskList tasks={tasks} {...listProps} />
+        <SortableTaskList
+          tasks={sortTasks(tasks, sort, today)}
+          today={today}
+          isSortable={sort.field === "default"}
+          {...listProps}
+        />
 
         <TaskCard>
           <AddTaskInput label={addLabel} onAdd={onAdd} />

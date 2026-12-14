@@ -219,7 +219,8 @@ describe("All Tasks sorted another way", () => {
     await screen.findByText("One");
     expect(screen.queryByRole("button", { name: 'Drag "One"' })).not.toBeNull();
 
-    await user.click(screen.getByRole("button", { name: /^Alphabetical/ }));
+    await user.click(screen.getByRole("button", { name: "Sort" }));
+    await user.click(screen.getByRole("button", { name: "Alphabetical" }));
 
     expect(screen.queryByRole("button", { name: 'Drag "One"' })).toBeNull();
   });

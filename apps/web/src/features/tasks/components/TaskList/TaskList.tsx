@@ -5,16 +5,15 @@ import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation.ts"
 import { useAddTask } from "../../hooks/useAddTask.ts";
 import { useReorderTaskMutation } from "../../hooks/useReorderTaskMutation.ts";
 import { useToday } from "../../hooks/useToday.ts";
-import { getDueDate } from "../../model/taskPlan.ts";
+import { DEFAULT_SORT, sortTasks } from "../../model/taskSort.ts";
 
 import TaskCard from "./TaskCard.tsx";
 import AddTaskInput from "../../components/AddTaskInput.tsx";
 import SortableTaskList from "../../components/SortableTaskList.tsx";
-import SortDropdown from "../../components/TaskSortDropdown.tsx";
+import TaskSortDropdown from "../../components/TaskSortDropdown.tsx";
 
 import type { AppShellOutletContext } from "../../model/taskTypes.ts";
-import type { SortState } from "../../model/taskTypes.ts";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 
 
@@ -25,19 +24,7 @@ interface Props {
 
 const TaskList = ({ list }: Props) => {
     const { setSelectedTaskId, selectedTaskId, setSelectedTaskPanelKey, selectedTaskPanelKey } = useOutletContext<AppShellOutletContext>();
-    const defaultOption = { value: "default", label: "Default", supportsDirection: false }
-    const defaultState: SortState<string> = { field: "default", direction: "asc"}
-    const sortOptions = [
-        defaultOption,
-        { value: "due", label: "Due date", supportsDirection: true },
-        { value: "created", label: "Created date", supportsDirection: true },
-        { value: "edited", label: "Edited date", supportsDirection: true },
-        { value: "alphabetical", label: "Alphabetical", supportsDirection: true },
-        { value: "tags", label: "Tags", supportsDirection: true },
-    ] as const;
-
-    type TaskSortField = (typeof sortOptions)[number]["value"];
-    const [sort, setSort] = useState<SortState<TaskSortField>>(defaultState);
+    const [sort, setSort] = useState(DEFAULT_SORT);
     const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
 
     const today = useToday();
@@ -76,52 +63,6 @@ const TaskList = ({ list }: Props) => {
         return updated
     })*/ 
 
-    const sortedTasks = useMemo(() => {
-        const tasksCopy = [...tasks];
-
-        switch(sort.field){
-            case "due":
-                tasksCopy.sort((a, b) => {
-                    const aDue = getDueDate(a, today);
-                    const bDue = getDueDate(b, today);
-                    if (aDue === bDue) return 0;
-                    // Undated tasks go last in both directions
-                    if (!aDue) return 1;
-                    if (!bDue) return -1;
-                    const result = aDue < bDue ? -1 : 1;
-                    return sort.direction === "asc" ? result : -result;
-                });
-                break;
-
-            case "created":
-                tasksCopy.sort((a, b) => {
-                    const aTime = new Date(a.createdAtUtc).getTime();
-                    const bTime = new Date(b.createdAtUtc).getTime();
-                    return sort.direction === "asc" ? aTime - bTime : bTime - aTime;
-                });
-                break;
-
-            case "edited":
-                tasksCopy.sort((a, b) => {
-                    const aTime = new Date(a.updatedAtUtc).getTime();
-                    const bTime = new Date(b.updatedAtUtc).getTime();
-                    return sort.direction === "asc" ? aTime - bTime : bTime - aTime;
-                });
-                break;
-                
-            case "alphabetical":
-                tasksCopy.sort((a, b) => {
-                    const result = a.title.localeCompare(b.title);
-                    return sort.direction === "asc" ? result : -result
-                });
-                break;
-
-            case "default":
-                break;
-        }
-        return tasksCopy;
-    }, [tasks, sort, today])
-
     if (isLoading) {
         return <div>Loading tasks...</div>;
     }
@@ -145,10 +86,9 @@ const TaskList = ({ list }: Props) => {
                 >
                     <div className="flex items-center justify-between sticky top-0 z-50 bg-base-300">
                         <h1 className="text-4xl font-bold">All Tasks</h1>
-                        <SortDropdown
-                            options={sortOptions}
+                        <TaskSortDropdown
+                            label="All Tasks"
                             sort={sort}
-                            defaultState={defaultState}
                             onSortChange={setSort}
                         />
                     </div>
@@ -207,7 +147,7 @@ const TaskList = ({ list }: Props) => {
                     )}
 
                     <SortableTaskList
-                        tasks={sortedTasks}
+                        tasks={sortTasks(tasks, sort, today)}
                         order="all"
                         allTasks={tasks}
                         today={today}
