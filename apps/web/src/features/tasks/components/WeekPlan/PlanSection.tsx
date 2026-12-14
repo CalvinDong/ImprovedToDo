@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { TaskViewModel } from "../../model/taskTypes";
 import TaskCard from "../TaskList/TaskCard";
+import AddTaskInput from "../AddTaskInput";
 import Checkbox from "../TaskCheckbox";
 import DueDateLabel from "../DueDateLabel";
 
@@ -150,21 +151,7 @@ export default function PlanSection({
         })}
 
         <TaskCard>
-          <input
-            type="text"
-            className="input shadow-none p-0 leading-none border-none bg-transparent w-full
-                       focus:outline-none focus:ring-0 focus:border-none focus:shadow-none"
-            placeholder={addLabel}
-            aria-label={addLabel}
-            maxLength={100}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              const value = e.currentTarget.value.trim();
-              if (!value) return;
-              onAdd(value, e.shiftKey);
-              e.currentTarget.value = "";
-            }}
-          />
+          <AddTaskInput label={addLabel} onAdd={onAdd} />
         </TaskCard>
       </div>
     </section>

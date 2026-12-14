@@ -2,10 +2,9 @@ import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { tasksQueryOptions } from "../../api/taskQueries";
+import { useAddTask } from "../../hooks/useAddTask";
 import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation";
-import { useCreateTaskMutation } from "../../hooks/useCreateTaskMutation";
 import { useToday } from "../../hooks/useToday";
-import { LexoRank } from "../../model/lexoRank";
 import {
   addDays,
   fromDateKey,
@@ -13,11 +12,7 @@ import {
   getWeekStart,
   toPlanDates,
 } from "../../model/taskPlan";
-import type {
-  AppShellOutletContext,
-  TaskPlan,
-  TaskViewModel,
-} from "../../model/taskTypes";
+import type { AppShellOutletContext, TaskViewModel } from "../../model/taskTypes";
 import PlanSection from "./PlanSection";
 
 const WEEK_COLLAPSED_KEY = "week_section_collapsed";
@@ -44,15 +39,7 @@ export default function WeekPlan({ list }: Props) {
   const { data: tasks = [], isLoading, isError, error } = useQuery(
     tasksQueryOptions(list)
   );
-  // A task opened while it is still being created is selected by its client id.
-  const createTaskMutation = useCreateTaskMutation(list, {
-    onSuccess: (newTask, { clientId }) =>
-      setSelectedTaskId((current) => (current === clientId ? newTask.id : current)),
-    onError: (_error, { clientId }) => {
-      setSelectedTaskId((current) => (current === clientId ? null : current));
-      setSelectedTaskPanelKey((current) => (current === clientId ? null : current));
-    },
-  });
+  const addTaskMutation = useAddTask(list);
   const completeTaskMutation = useCompleteTaskMutation(list);
 
   if (isLoading) {
@@ -61,24 +48,6 @@ export default function WeekPlan({ list }: Props) {
 
   if (isError) {
     return <div>{error instanceof Error ? error.message : "Failed to load tasks."}</div>;
-  }
-
-  function addTask(title: string, plan: TaskPlan, openPanel: boolean) {
-    const clientId = crypto.randomUUID();
-
-    if (openPanel) {
-      setSelectedTaskId(clientId);
-      setSelectedTaskPanelKey(clientId);
-    }
-
-    createTaskMutation.mutate({
-      clientId,
-      title,
-      description: null,
-      listId: "",
-      lexoRank: LexoRank.between(tasks.at(-1)?.lexoRank),
-      ...toPlanDates(plan, today),
-    });
   }
 
   function toggleWeekSection() {
@@ -100,7 +69,7 @@ export default function WeekPlan({ list }: Props) {
       completeTaskMutation.mutate({ id, completed: { completed } }),
   };
 
-  const errorMessage = createTaskMutation.isError
+  const errorMessage = addTaskMutation.isError
     ? "The task could not be added. Please try again."
     : completeTaskMutation.isError
       ? "The task could not be updated. Please try again."
@@ -119,7 +88,7 @@ export default function WeekPlan({ list }: Props) {
             type="button"
             className="btn btn-sm"
             onClick={() => {
-              createTaskMutation.reset();
+              addTaskMutation.reset();
               completeTaskMutation.reset();
             }}
           >
@@ -134,7 +103,9 @@ export default function WeekPlan({ list }: Props) {
         emptyText="Nothing planned for today. Add a task, or open one from this week and set it to Today."
         addLabel="Add a task for today"
         tasks={tasks.filter((task) => getTaskPlan(task, today) === "today")}
-        onAdd={(title, openPanel) => addTask(title, "today", openPanel)}
+        onAdd={(title, openPanel) =>
+          addTaskMutation.addTask(title, openPanel, toPlanDates("today", today))
+        }
         {...sectionProps}
       />
 
@@ -145,7 +116,9 @@ export default function WeekPlan({ list }: Props) {
         addLabel="Add a task for this week"
         tasks={tasks.filter((task) => getTaskPlan(task, today) === "week")}
         collapse={{ isCollapsed: isWeekCollapsed, onToggle: toggleWeekSection }}
-        onAdd={(title, openPanel) => addTask(title, "week", openPanel)}
+        onAdd={(title, openPanel) =>
+          addTaskMutation.addTask(title, openPanel, toPlanDates("week", today))
+        }
         {...sectionProps}
       />
     </div>

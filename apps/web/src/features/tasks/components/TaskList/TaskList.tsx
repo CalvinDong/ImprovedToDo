@@ -5,21 +5,22 @@ import { isSortableOperation, useSortable } from '@dnd-kit/react/sortable';
 import { DragDropProvider, type DragEndEvent } from '@dnd-kit/react';
 import { arrayMove } from '@dnd-kit/helpers';
 import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation.ts";
-import { useCreateTaskMutation } from "../../hooks/useCreateTaskMutation.ts";
+import { useAddTask } from "../../hooks/useAddTask.ts";
 import { useReorderTaskMutation } from "../../hooks/useReorderTaskMutation.ts";
 import { useToday } from "../../hooks/useToday.ts";
 import { getDueDate } from "../../model/taskPlan.ts";
 import { LexoRank } from "../../model/lexoRank.ts";
 
 import TaskCard from "./TaskCard.tsx";
+import AddTaskInput from "../../components/AddTaskInput.tsx";
 import Checkbox from "../../components/TaskCheckbox.tsx";
 import DueDateLabel from "../../components/DueDateLabel.tsx";
 import SortDropdown from "../../components/TaskSortDropdown.tsx";
 
-import type { CreateTaskMutationInput, TaskViewModel } from "../../model/taskTypes.ts";
+import type { TaskViewModel } from "../../model/taskTypes.ts";
 import type { AppShellOutletContext } from "../../model/taskTypes.ts";
 import type { SortState } from "../../model/taskTypes.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 
 
@@ -69,57 +70,11 @@ const TaskList = ({ list }: Props) => {
     type TaskSortField = (typeof sortOptions)[number]["value"];
     const [sort, setSort] = useState<SortState<TaskSortField>>(defaultState);
     const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
-    const quickAddInputRef = useRef<HTMLInputElement | null>(null);
-
-    useEffect(() => {
-        if (isQuickAddOpen) {
-            quickAddInputRef.current?.focus();
-        }
-    }, [isQuickAddOpen]);
 
     const today = useToday();
     const completeTaskMutation = useCompleteTaskMutation(list);
-    const createTaskMutation = useCreateTaskMutation(list);
+    const { addTask } = useAddTask(list);
     const reorderTaskMutation = useReorderTaskMutation(list);
-
-    const handleSubmit = (title: string, openPanel: boolean) => {
-        const trimmed = title.trim();
-        if (!trimmed) return;
-
-        const response: CreateTaskMutationInput = {
-            clientId: crypto.randomUUID(),
-            title: title,
-            description: null,
-            listId: "",
-            lexoRank: LexoRank.between(tasks.at(-1)?.lexoRank)
-        }
-
-        if (openPanel) {
-            setSelectedTaskId(response.clientId);
-            setSelectedTaskPanelKey(response.clientId)
-        }
-
-        createTaskMutation.mutate(response, {
-            onSuccess: (newTask, _variables, context) => {
-                if (openPanel) {
-                    setSelectedTaskId((current) =>
-                        current === context?.clientId ? newTask.id : current
-                    );
-                }
-                tasks.concat(newTask);
-            },
-            onError: (_error, _variables, context) => {
-                if (openPanel) {
-                        setSelectedTaskId((current) =>
-                        current === context?.clientId ? null : current
-                    );
-                        setSelectedTaskPanelKey((current) =>
-                        current === context?.clientId ? null : current
-                    );
-                }
-            },
-        });
-    };
 
     function openPanel(id: string, clientId?: string){
         console.log("openPanel", { id, clientId });
@@ -330,27 +285,14 @@ const TaskList = ({ list }: Props) => {
                     {isQuickAddOpen ? (
                         <div className="card card-xs h-18 overflow-hidden bg-base-200 shadow-sm">
                             <div className="flex min-h-0 flex-1 items-center px-4">
-                                <input
-                                    ref={quickAddInputRef}
-                                    type="text"
-                                    className="input h-auto min-h-0 w-full border-none bg-transparent p-0 leading-none shadow-none break-all
-                                                focus:border-none focus:ring-0 focus:shadow-none focus:outline-none"
-                                    placeholder="Add new task"
-                                    maxLength={100}
-                                    onClick={(e) => e.stopPropagation()}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Escape") {
-                                            setIsQuickAddOpen(false);
-                                            return;
-                                        }
-
-                                        if (e.key === "Enter") {
-                                            const value = e.currentTarget.value.trim();
-                                            if (!value) return;
-                                            handleSubmit(value, e.shiftKey);
-                                            setIsQuickAddOpen(false);
-                                        }
+                                <AddTaskInput
+                                    label="Add new task"
+                                    autoFocus
+                                    onAdd={(title, openPanel) => {
+                                        addTask(title, openPanel);
+                                        setIsQuickAddOpen(false);
                                     }}
+                                    onCancel={() => setIsQuickAddOpen(false)}
                                 />
                             </div>
                             <button
@@ -410,22 +352,7 @@ const TaskList = ({ list }: Props) => {
                     </ul>*/}
 
                     <TaskCard>
-                        <input
-                        type="text"
-                        className="input shadow-none p-0 leading-none border-none bg-transparent w-full break-all
-                                    focus:outline-none focus:ring-0 focus:border-none focus:shadow-none"
-                        placeholder="Add new task"
-                        maxLength={100}
-                        onClick={(e) => e.stopPropagation()}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                            const value = e.currentTarget.value.trim();
-                            if (!value) return;
-                            handleSubmit(value, e.shiftKey);
-                            e.currentTarget.value = "";
-                            }
-                        }}
-                        />
+                        <AddTaskInput label="Add new task" onAdd={addTask} />
                     </TaskCard>
                 </div>
             </div>
