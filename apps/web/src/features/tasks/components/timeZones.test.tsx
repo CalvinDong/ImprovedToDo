@@ -117,7 +117,9 @@ describe("moving to another time zone with the app open", () => {
 
     expect(await section("This week").findByText("Pay rent")).toBeTruthy();
     expect(section("Today").queryByText("Pay rent")).toBeNull();
-    const due = section("This week").getByText("Due Thu 17 Dec");
+    // It is still Wednesday in LA, so Thursday is tomorrow.
+    const due = section("This week").getByText("Due tomorrow");
+    expect(due.title).toBe("Thu 17 Dec");
     expect(isRed(due)).toBe(false);
     expect(screen.queryByRole("button", { name: 'Add "Pay rent" to Today' })).toBeNull();
   });
@@ -137,7 +139,10 @@ describe("moving to another time zone with the app open", () => {
 
     expect(await section("This week").findByText("Pay rent")).toBeTruthy();
     expect(section("Today").queryByText("Pay rent")).toBeNull();
-    expect(isRed(section("This week").getByText("Overdue · Wed 16 Dec"))).toBe(true);
+    // It is already Thursday in Sydney.
+    const overdue = section("This week").getByText("Overdue · yesterday");
+    expect(overdue.title).toBe("Wed 16 Dec");
+    expect(isRed(overdue)).toBe(true);
     expect(screen.getByRole("button", { name: 'Add "Pay rent" to Today' })).toBeTruthy();
   });
 
@@ -150,7 +155,9 @@ describe("moving to another time zone with the app open", () => {
 
     moveTo(SYDNEY);
 
-    expect(isRed(await card("Pay rent").findByText("Overdue · Sun 20 Dec"))).toBe(true);
+    const overdue = await card("Pay rent").findByText("Overdue · yesterday");
+    expect(overdue.title).toBe("Sun 20 Dec");
+    expect(isRed(overdue)).toBe(true);
   });
 });
 
@@ -185,11 +192,13 @@ describe("saved dates never shift", () => {
     await user.paste("2026-12-22");
 
     await waitFor(() => expect(task.subtasks[0].dueDate).toBe("2026-12-22"));
-    expect(subtasks.getByText("Due Tue 22 Dec")).toBeTruthy();
+    // Thursday in Sydney.
+    expect(subtasks.getByText("Due in 5 days").title).toBe("Tue 22 Dec");
 
     moveTo(LOS_ANGELES);
 
-    expect(subtasks.getByText("Due Tue 22 Dec")).toBeTruthy();
+    // Still Wednesday in LA: a day further off, but the same date.
+    expect(subtasks.getByText("Due in 6 days").title).toBe("Tue 22 Dec");
     expect(subtasks.getByLabelText<HTMLInputElement>('Due date of subtask "Pack"').value).toBe(
       "2026-12-22"
     );

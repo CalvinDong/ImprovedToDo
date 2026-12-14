@@ -99,8 +99,11 @@ describe("finished tasks on The Week", () => {
     const doneCount = `${expected.length - 1} of ${expected.length} done`;
     expect(within(section("This week")).getByText(doneCount)).toBeTruthy();
 
+    // All Tasks still has it, in the Completed group below the rest.
     await goTo("/all-tasks");
-    await waitFor(() => expect(shownTitles()).toEqual(["Done", "Not done"]));
+    await waitFor(() => expect(shownTitles()).toEqual(["Not done"]));
+    await user.click(screen.getByRole("button", { name: "Completed (1)" }));
+    expect(shownTitles(screen.getByRole("region", { name: "Completed" }))).toEqual(["Done"]);
   });
 
   it("only hides those planned for an earlier day and finished before today", async () => {

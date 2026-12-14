@@ -225,3 +225,18 @@ describe("All Tasks sorted another way", () => {
     expect(screen.queryByRole("button", { name: 'Drag "One"' })).toBeNull();
   });
 });
+
+describe("The drag handle", () => {
+  it.each(["/all-tasks", "/the-week"])("is the first thing on a card, before the checkbox, on %s", async (path) => {
+    server.seed("One", TODAY);
+    await openPage(path);
+    await screen.findByText("One");
+
+    const handle = screen.getByRole("button", { name: 'Drag "One"' });
+    const row = handle.parentElement!;
+    const checkbox = row.querySelector('input[type="checkbox"]')!;
+
+    expect(row.firstElementChild).toBe(handle);
+    expect(handle.compareDocumentPosition(checkbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

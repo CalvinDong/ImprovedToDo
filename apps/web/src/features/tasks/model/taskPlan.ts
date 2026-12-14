@@ -70,6 +70,27 @@ export function formatDueDate(dueDate: string, today: string) {
     .replace(",", "");
 }
 
+/** Whole calendar days from one day to another, negative when it is earlier. */
+export function daysBetween(from: string, to: string): number {
+  // Rounded, as a day across a daylight saving change is an hour short or long.
+  return Math.round((fromDateKey(to).getTime() - fromDateKey(from).getTime()) / 86_400_000);
+}
+
+/**
+ * A due date in words when it is within a week either side of today, e.g.
+ * "today", "tomorrow", "in 3 days", "yesterday" or "3 days ago", and otherwise
+ * the date itself, as formatDueDate gives it.
+ */
+export function describeDueDate(dueDate: string, today: string): string {
+  const days = daysBetween(today, dueDate);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days === -1) return "yesterday";
+  if (days > 1 && days < 7) return `in ${days} days`;
+  if (days < -1 && days > -7) return `${-days} days ago`;
+  return formatDueDate(dueDate, today);
+}
+
 type TaskDates = Pick<TaskDto, "dueDate" | "plannedWeekStart" | "plannedDate">;
 
 /** The day a plan makes a task due by: today, or the Sunday of this week. */

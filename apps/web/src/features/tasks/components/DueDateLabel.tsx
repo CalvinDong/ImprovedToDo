@@ -1,4 +1,4 @@
-import { formatDueDate, getDueDate } from "../model/taskPlan";
+import { describeDueDate, formatDueDate, getDueDate } from "../model/taskPlan";
 import type { TaskViewModel } from "../model/taskTypes";
 
 interface Props {
@@ -42,11 +42,14 @@ export function DueDateText({
   isFlagged,
 }: DueDateTextProps) {
   const isOverdue = !completed && dueDate < today;
+  // Near dates read in words, so the date itself is there on hover.
+  const description = describeDueDate(dueDate, today);
+  const fullDate = formatDueDate(dueDate, today);
 
   if (isOverdue) {
     return (
-      <span className="text-xs font-semibold text-error">
-        Overdue · {formatDueDate(dueDate, today)}
+      <span className="text-xs font-semibold text-error" title={fullDate}>
+        Overdue · {description}
       </span>
     );
   }
@@ -59,8 +62,9 @@ export function DueDateText({
       className={`text-xs ${
         isHighlighted ? "font-semibold text-error" : "text-base-content/60"
       }`}
+      title={fullDate}
     >
-      Due {dueDate === today ? "today" : formatDueDate(dueDate, today)}
+      Due {description}
     </span>
   );
 }

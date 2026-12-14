@@ -1,4 +1,6 @@
 import { useId, useState, type ComponentProps } from "react";
+import { useIsPinnedOverContent } from "../../hooks/useScrollEdges";
+import ScrollFade from "../ScrollFade";
 import { DEFAULT_SORT, sortTasks } from "../../model/taskSort";
 import TaskCard from "../TaskList/TaskCard";
 import AddTaskInput from "../AddTaskInput";
@@ -13,6 +15,11 @@ interface Props
   addLabel: string;
   /** Leave out for a section that is always open */
   collapse?: { isCollapsed: boolean; onToggle: () => void };
+  /**
+   * Where the heading pins as the page scrolls in this area: just below the
+   * page's own sticky title.
+   */
+  sticky: { top: number; scroller: HTMLElement | null };
   onAdd: (title: string, openPanel: boolean) => void;
 }
 
@@ -24,16 +31,30 @@ export default function PlanSection({
   tasks,
   today,
   collapse,
+  sticky,
   onAdd,
   ...listProps
 }: Props) {
   const contentId = useId();
+  const [heading, setHeading] = useState<HTMLDivElement | null>(null);
+  const isPinned = useIsPinnedOverContent(heading, sticky.scroller);
   const [sort, setSort] = useState(DEFAULT_SORT);
   const completedCount = tasks.filter((task) => task.completed).length;
   const isAllDone = tasks.length > 0 && completedCount === tasks.length;
 
   return (
-    <section className="flex flex-col gap-3" aria-label={title}>
+    // The space between sections is in the heading's top padding rather than
+    // after a section, so the next heading takes over just as this one is
+    // pushed off by its section's end.
+    <section className="flex flex-col" aria-label={title}>
+      {/* Covers the page's padding, like the title. Raised while its sort menu
+          is open, so the next section's heading doesn't cover the menu. */}
+      <div
+        ref={setHeading}
+        data-section-heading
+        className="sticky z-40 -mx-6 bg-base-300 px-6 pt-8 pb-3 focus-within:z-[45]"
+        style={{ top: sticky.top }}
+      >
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h2 className="text-2xl font-bold">
@@ -106,6 +127,9 @@ export default function PlanSection({
             <TaskSortDropdown label={title} sort={sort} onSortChange={setSort} />
           )}
         </div>
+      </div>
+      {/* Tasks blur and fade as they scroll up under the pinned heading. */}
+      <ScrollFade edge="top" visible={isPinned} background="base-300" />
       </div>
 
       {/* Hidden rather than unmounted, so a half-typed task isn't lost. */}

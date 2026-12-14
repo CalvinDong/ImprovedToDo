@@ -51,7 +51,9 @@ describe("tasks that are due in This week", () => {
     await openPage("/the-week");
     await screen.findByText("Pay rent");
 
-    expect(isRed(section("This week").getByText("Due Thu 17 Dec"))).toBe(false);
+    const due = section("This week").getByText("Due tomorrow");
+    expect(due.title).toBe("Thu 17 Dec");
+    expect(isRed(due)).toBe(false);
     expect(addButton("Pay rent")).toBeNull();
   });
 

@@ -57,3 +57,54 @@ export function findScrollParent(element: HTMLElement): HTMLElement | null {
     }
     return null;
 }
+
+/** The element's height, kept current as it changes size. */
+export function useElementHeight(element: HTMLElement | null): number {
+    const [height, setHeight] = useState(0);
+
+    useEffect(() => {
+        if (!element) return;
+        const update = () => setHeight(element.getBoundingClientRect().height);
+        const observer = new ResizeObserver(update);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [element]);
+
+    return height;
+}
+
+/**
+ * Whether a sticky heading at the start of its section is pinned with some of
+ * the section scrolled under it. Not once the section's end has pushed it off.
+ */
+export function useIsPinnedOverContent(
+    heading: HTMLElement | null,
+    scroller: HTMLElement | null
+): boolean {
+    const [isPinned, setIsPinned] = useState(false);
+
+    useEffect(() => {
+        const section = heading?.parentElement;
+        if (!heading || !section || !scroller) return;
+
+        // Half a pixel of leeway, as positions can be fractional.
+        const update = () => {
+            const headingBox = heading.getBoundingClientRect();
+            const sectionBox = section.getBoundingClientRect();
+            setIsPinned(
+                headingBox.top > sectionBox.top + 0.5 && sectionBox.bottom > headingBox.bottom + 0.5
+            );
+        };
+
+        scroller.addEventListener("scroll", update, { passive: true });
+        const observer = new ResizeObserver(update);
+        observer.observe(scroller);
+        observer.observe(section);
+        return () => {
+            scroller.removeEventListener("scroll", update);
+            observer.disconnect();
+        };
+    }, [heading, scroller]);
+
+    return heading && scroller ? isPinned : false;
+}

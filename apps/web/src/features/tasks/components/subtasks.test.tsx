@@ -308,7 +308,7 @@ describe("subtasks in the side panel", () => {
     await user.paste("2026-12-20");
 
     await waitFor(() => expect(task.subtasks[0].dueDate).toBe("2026-12-20"));
-    expect(subtaskRow("Pack").getByText("Due Sun 20 Dec")).toBeTruthy();
+    expect(subtaskRow("Pack").getByText("Due in 4 days").title).toBe("Sun 20 Dec");
     expect(subtaskRow("Pack").queryByRole("button", { name: /^Set due date/ })).toBeNull();
 
     await user.click(
@@ -335,7 +335,7 @@ describe("subtasks in the side panel", () => {
     });
 
     await waitFor(() => expect(task.subtasks[0].dueDate).toBe("2026-12-22"));
-    expect(subtaskRow("Pack").getByText("Due Tue 22 Dec")).toBeTruthy();
+    expect(subtaskRow("Pack").getByText("Due in 6 days").title).toBe("Tue 22 Dec");
   });
 
   it("words and colours a due date the way a task's is", async () => {
@@ -352,8 +352,9 @@ describe("subtasks in the side panel", () => {
     const label = (title: string, text: string | RegExp) => subtaskRow(title).getByText(text);
     expect(isRed(label("Later", "Due Mon 4 Jan 2027"))).toBe(false);
     expect(isRed(label("Today", "Due today"))).toBe(true);
-    expect(isRed(label("Late", "Overdue · Tue 15 Dec"))).toBe(true);
-    expect(isRed(label("Late but done", "Due Tue 15 Dec"))).toBe(false);
+    expect(isRed(label("Late", "Overdue · yesterday"))).toBe(true);
+    expect(label("Late", "Overdue · yesterday").title).toBe("Tue 15 Dec");
+    expect(isRed(label("Late but done", "Due yesterday"))).toBe(false);
   });
 
   it("deletes only the chosen subtask", async () => {
@@ -452,10 +453,10 @@ describe("subtasks due after their task", () => {
     await openTask("Plan trip");
 
     expect(rowWarning("Late")!.getAttribute("aria-label")).toBe("Due after the task (Fri 18 Dec)");
-    expect(isRed(subtaskRow("Late").getByText("Due Sat 19 Dec"))).toBe(true);
+    expect(isRed(subtaskRow("Late").getByText("Due in 3 days"))).toBe(true);
     expect(rowWarning("On time")).toBeNull();
     expect(rowWarning("Same day")).toBeNull();
-    expect(isRed(subtaskRow("On time").getByText("Due Thu 17 Dec"))).toBe(false);
+    expect(isRed(subtaskRow("On time").getByText("Due tomorrow"))).toBe(false);
     expect(cardWarning()!.getAttribute("aria-label")).toBe("1 subtask is due after this task");
   });
 
@@ -487,6 +488,8 @@ describe("subtasks due after their task", () => {
     seedTask("Finished", {}, { dueDate: "2026-12-18", completed: true }).subtasks = [
       server.subtask("Late", { dueDate: "2026-12-19" }),
     ];
+    // Finished tasks are shown with the Completed group open.
+    localStorage.setItem("all_tasks_completed_collapsed", "false");
     await openPage("/all-tasks");
     await openTask("Plan trip");
 
@@ -529,6 +532,8 @@ describe("subtasks due after their task", () => {
 describe("completing a task with subtasks", () => {
   it("leaves its subtasks alone by default", async () => {
     const task = seedTask("Plan trip", { Pack: false });
+    // Finished tasks are shown with the Completed group open.
+    localStorage.setItem("all_tasks_completed_collapsed", "false");
     await openPage("/all-tasks");
     await screen.findByText("Plan trip");
 
@@ -542,6 +547,8 @@ describe("completing a task with subtasks", () => {
   it("ticks off its unfinished subtasks when the setting is on", async () => {
     server.settings.completeSubtasksWithTask = true;
     const task = seedTask("Plan trip", { "Book flights": true, Pack: false });
+    // Finished tasks are shown with the Completed group open.
+    localStorage.setItem("all_tasks_completed_collapsed", "false");
     await openPage("/all-tasks");
     await screen.findByText("Plan trip");
 

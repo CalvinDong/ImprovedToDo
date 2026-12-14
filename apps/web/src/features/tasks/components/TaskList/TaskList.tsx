@@ -13,9 +13,10 @@ import AddTaskInput from "../../components/AddTaskInput.tsx";
 import SortableTaskList from "../../components/SortableTaskList.tsx";
 import TaskSortDropdown from "../../components/TaskSortDropdown.tsx";
 import ScrollFade from "../../components/ScrollFade.tsx";
+import TaskListSkeleton from "../../components/TaskListSkeleton.tsx";
 
-import type { AppShellOutletContext } from "../../model/taskTypes.ts";
-import { useMemo, useState } from "react";
+import type { AppShellOutletContext, TaskViewModel } from "../../model/taskTypes.ts";
+import { useId, useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 
 
@@ -24,10 +25,17 @@ interface Props {
   list: string;
 }
 
+const COMPLETED_COLLAPSED_KEY = "all_tasks_completed_collapsed";
+
 const TaskList = ({ list }: Props) => {
     const { setSelectedTaskId, selectedTaskId, setSelectedTaskPanelKey, selectedTaskPanelKey } = useOutletContext<AppShellOutletContext>();
     const [sort, setSort] = useState(DEFAULT_SORT);
     const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+    // Folded away unless the user has opened it before.
+    const [isCompletedCollapsed, setIsCompletedCollapsed] = useState(
+        () => localStorage.getItem(COMPLETED_COLLAPSED_KEY) !== "false"
+    );
+    const completedId = useId();
     // The page scrolls in whatever area holds it, so the header looks for it.
     const [header, setHeader] = useState<HTMLDivElement | null>(null);
     const scroller = useMemo(() => (header ? findScrollParent(header) : null), [header]);
@@ -37,6 +45,12 @@ const TaskList = ({ list }: Props) => {
     const completeTaskMutation = useCompleteTaskMutation(list);
     const { addTask } = useAddTask(list);
     const reorderTaskMutation = useReorderTaskMutation(list);
+
+    function toggleCompleted() {
+        const isCollapsed = !isCompletedCollapsed;
+        setIsCompletedCollapsed(isCollapsed);
+        localStorage.setItem(COMPLETED_COLLAPSED_KEY, String(isCollapsed));
+    }
 
     function openPanel(id: string, clientId?: string){
         console.log("openPanel", { id, clientId });
@@ -70,13 +84,29 @@ const TaskList = ({ list }: Props) => {
     })*/ 
 
     if (isLoading) {
-        return <div>Loading tasks...</div>;
+        return <TaskListSkeleton title="All Tasks" />;
     }
 
     if (isError) {
         return <div>{error instanceof Error ? error.message : "Failed to load tasks."}</div>;
     }
     
+
+    const sortedTasks = sortTasks(tasks, sort, today);
+    const openTasks = sortedTasks.filter((task) => !task.completed);
+    const completedTasks = sortedTasks.filter((task) => task.completed);
+
+    // Both groups move tasks within the one order of every task.
+    const listProps = {
+        order: "all" as const,
+        allTasks: tasks,
+        today,
+        isSortable: sort.field === "default",
+        onMove: reorderTaskMutation.mutate,
+        onOpen: (task: TaskViewModel) => openPanel(task.id, task.clientId),
+        onComplete: (id: string, completed: boolean) =>
+            completeTaskMutation.mutate({ id, completed: { completed } }),
+    };
 
     return (
         <AnimatePresence mode="popLayout">
@@ -97,11 +127,18 @@ const TaskList = ({ list }: Props) => {
                         className="sticky top-0 z-50 -mx-6 -mt-6 flex items-center justify-between bg-base-300 px-6 pt-6"
                     >
                         <h1 className="text-4xl font-bold">All Tasks</h1>
-                        <TaskSortDropdown
-                            label="All Tasks"
-                            sort={sort}
-                            onSortChange={setSort}
-                        />
+                        <div className="flex items-center gap-3 text-sm">
+                            {tasks.length > 0 && (
+                                <span className="text-base-content/60">
+                                    {completedTasks.length} of {tasks.length} done
+                                </span>
+                            )}
+                            <TaskSortDropdown
+                                label="All Tasks"
+                                sort={sort}
+                                onSortChange={setSort}
+                            />
+                        </div>
                         {/* Tasks blur and fade as they scroll up under the header. */}
                         <ScrollFade edge="top" visible={isMoreAbove} background="base-300" />
                     </div>
@@ -121,9 +158,9 @@ const TaskList = ({ list }: Props) => {
                             </div>
                             <button
                                 type="button"
-                                className="group flex h-4 w-full shrink-0 cursor-n-resize items-center justify-center bg-neutral-300
-                                           transition-colors hover:bg-neutral-200
-                                           focus-visible:bg-primary-content/25 focus-visible:outline-none"
+                                className="flex h-4 w-full shrink-0 cursor-n-resize items-center justify-center bg-base-300
+                                           text-base-content/50 transition-colors hover:bg-base-100 hover:text-base-content
+                                           focus-visible:bg-base-100 focus-visible:text-base-content focus-visible:outline-none"
                                 aria-label="Close quick add"
                                 onClick={() => setIsQuickAddOpen(false)}
                             >
@@ -131,16 +168,18 @@ const TaskList = ({ list }: Props) => {
                             </button>
                         </div>
                     ) : (
+                        // Quiet until wanted, like "Add a subtask" in the task panel.
                         <button
                             type="button"
-                            className="group flex h-5 w-full items-center justify-center rounded-sm bg-neutral-200 text-neutral-600
-                                       transition-colors hover:border-primary hover:bg-neutral-300
-                                       hover:text-neutral-800 focus-visible:border-primary focus-visible:bg-neutral-300
-                                       focus-visible:text-primary focus-visible:outline-none"
+                            className="flex h-7 w-full items-center justify-center gap-1.5 rounded-field border border-dashed
+                                       border-base-content/15 text-sm text-base-content/50 transition-colors
+                                       hover:border-base-content/30 hover:text-base-content
+                                       focus-visible:border-primary focus-visible:text-base-content focus-visible:outline-none"
                             aria-label="Add a new task at the top of the list"
                             onClick={() => setIsQuickAddOpen(true)}
                         >
-                            <span aria-hidden="true" className="text-lg leading-none">+</span>
+                            <span aria-hidden="true" className="text-base leading-none">+</span>
+                            Add a new task
                         </button>
                     )}
 
@@ -159,22 +198,46 @@ const TaskList = ({ list }: Props) => {
                         </div>
                     )}
 
-                    <SortableTaskList
-                        tasks={sortTasks(tasks, sort, today)}
-                        order="all"
-                        allTasks={tasks}
-                        today={today}
-                        isSortable={sort.field === "default"}
-                        onMove={reorderTaskMutation.mutate}
-                        onOpen={(task) => openPanel(task.id, task.clientId)}
-                        onComplete={(id, completed) =>
-                            completeTaskMutation.mutate({ id, completed: { completed } })
-                        }
-                    />
+                    <SortableTaskList tasks={openTasks} {...listProps} />
 
                     <TaskCard>
                         <AddTaskInput label="Add new task" onAdd={addTask} />
                     </TaskCard>
+
+                    {completedTasks.length > 0 && (
+                        <section aria-label="Completed" className="mt-3 flex flex-col gap-3">
+                            <h2 className="text-lg font-semibold text-base-content/70">
+                                <button
+                                    type="button"
+                                    className="flex cursor-pointer items-center gap-2 rounded-sm
+                                               focus-visible:outline-2 focus-visible:outline-primary"
+                                    aria-expanded={!isCompletedCollapsed}
+                                    aria-controls={completedId}
+                                    onClick={toggleCompleted}
+                                >
+                                    <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        strokeWidth={2.5}
+                                        stroke="currentColor"
+                                        className={`size-4 shrink-0 transition-transform ${
+                                            isCompletedCollapsed ? "" : "rotate-90"
+                                        }`}
+                                        aria-hidden="true"
+                                    >
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                                    </svg>
+                                    Completed ({completedTasks.length})
+                                </button>
+                            </h2>
+                            <div id={completedId} hidden={isCompletedCollapsed} className="flex flex-col gap-3">
+                                {!isCompletedCollapsed && (
+                                    <SortableTaskList tasks={completedTasks} {...listProps} />
+                                )}
+                            </div>
+                        </section>
+                    )}
                 </div>
             </div>
         </AnimatePresence>

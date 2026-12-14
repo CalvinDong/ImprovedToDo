@@ -105,6 +105,17 @@ function SortableTask({
     <div ref={setElement} data-shadow={isDragging || undefined}>
       <TaskCard completed={task.completed} onClick={() => onOpen(task)}>
         <div className="flex w-full min-w-0 items-center gap-3">
+          {/* Leftmost, as on subtasks, so it is clear of the checkbox. */}
+          {isSortable && (
+            <button
+              ref={handleRef}
+              type="button"
+              className="shrink-0 cursor-grab"
+              aria-label={`Drag "${task.title}"`}
+            >
+              ⋮⋮
+            </button>
+          )}
           <Checkbox
             checked={task.completed}
             onChange={(checked) => {
@@ -149,16 +160,6 @@ function SortableTask({
               </button>
             )}
           </div>
-          {isSortable && (
-            <button
-              ref={handleRef}
-              type="button"
-              className="shrink-0 cursor-grab"
-              aria-label={`Drag "${task.title}"`}
-            >
-              ⋮⋮
-            </button>
-          )}
         </div>
       </TaskCard>
     </div>

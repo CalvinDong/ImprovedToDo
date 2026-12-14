@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { settingsQueryOptions } from "../../../settings/settingsApi";
@@ -8,6 +8,7 @@ import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation";
 import { usePlanTask } from "../../hooks/usePlanTask";
 import { useReorderTaskMutation } from "../../hooks/useReorderTaskMutation";
 import { useToday } from "../../hooks/useToday";
+import { findScrollParent, useElementHeight } from "../../hooks/useScrollEdges";
 import {
   addDays,
   fromDateKey,
@@ -19,6 +20,7 @@ import {
 import { getWeekTasks } from "../../model/taskOrder";
 import type { AppShellOutletContext, TaskViewModel } from "../../model/taskTypes";
 import PlanSection from "./PlanSection";
+import TaskListSkeleton from "../TaskListSkeleton";
 
 const WEEK_COLLAPSED_KEY = "week_section_collapsed";
 
@@ -37,6 +39,12 @@ export default function WeekPlan({ list }: Props) {
   const [isWeekCollapsed, setIsWeekCollapsed] = useState(
     () => localStorage.getItem(WEEK_COLLAPSED_KEY) === "true"
   );
+
+  // The title stays at the top as the page scrolls, and each section's heading
+  // pins just below it, so the page and the list in view are always named.
+  const [titleBar, setTitleBar] = useState<HTMLDivElement | null>(null);
+  const titleHeight = useElementHeight(titleBar);
+  const scroller = useMemo(() => (titleBar ? findScrollParent(titleBar) : null), [titleBar]);
 
   const today = useToday();
   const weekStart = getWeekStart(today);
@@ -57,7 +65,7 @@ export default function WeekPlan({ list }: Props) {
   // Waits for the settings, so that tasks don't appear and then vanish. If they
   // can't be loaded, the tasks are shown as if nothing had been changed.
   if (isLoading || (isSettingsPending && settingsFailureCount === 0)) {
-    return <div>Loading tasks...</div>;
+    return <TaskListSkeleton title="The Week" />;
   }
 
   if (isError) {
@@ -80,6 +88,7 @@ export default function WeekPlan({ list }: Props) {
   const keepFinishedTasks = settings?.keepFinishedTasksInWeek ?? true;
 
   const sectionProps = {
+    sticky: { top: titleHeight, scroller },
     order: "week" as const,
     allTasks: weekTasks,
     today,
@@ -100,11 +109,17 @@ export default function WeekPlan({ list }: Props) {
   const dayAndMonth = { day: "numeric", month: "short" } as const;
 
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="text-4xl font-bold">The Week</h1>
+    <div className="flex flex-col">
+      {/* Covers the page's padding, so the title stays put once it sticks. */}
+      <div
+        ref={setTitleBar}
+        className="sticky top-0 z-50 -mx-6 -mt-6 bg-base-300 px-6 pt-6"
+      >
+        <h1 className="text-4xl font-bold">The Week</h1>
+      </div>
 
       {errorMessage && (
-        <div role="alert" className="alert alert-error">
+        <div role="alert" className="alert alert-error mt-6">
           <span>{errorMessage}</span>
           <button
             type="button"

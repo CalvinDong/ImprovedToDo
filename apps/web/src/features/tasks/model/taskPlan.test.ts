@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { getPlanDueDate, toPlanUpdate } from "./taskPlan";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { daysBetween, describeDueDate, getPlanDueDate, toPlanUpdate } from "./taskPlan";
 
 // Wednesday 16 December 2026. Its week runs from Monday 14 to Sunday 20.
 const TODAY = "2026-12-16";
@@ -64,5 +64,46 @@ describe("toPlanUpdate", () => {
       plannedWeekStart: null,
       plannedDate: null,
     });
+  });
+});
+
+describe("describeDueDate", () => {
+  it("puts the coming week in words, and gives the date from a week away", () => {
+    expect(describeDueDate("2026-12-16", TODAY)).toBe("today");
+    expect(describeDueDate("2026-12-17", TODAY)).toBe("tomorrow");
+    expect(describeDueDate("2026-12-18", TODAY)).toBe("in 2 days");
+    expect(describeDueDate("2026-12-22", TODAY)).toBe("in 6 days");
+    expect(describeDueDate("2026-12-23", TODAY)).toBe("Wed 23 Dec");
+  });
+
+  it("puts the past week in words, and gives the date from a week ago", () => {
+    expect(describeDueDate("2026-12-15", TODAY)).toBe("yesterday");
+    expect(describeDueDate("2026-12-14", TODAY)).toBe("2 days ago");
+    expect(describeDueDate("2026-12-10", TODAY)).toBe("6 days ago");
+    expect(describeDueDate("2026-12-09", TODAY)).toBe("Wed 9 Dec");
+  });
+
+  it("counts across the end of a month and a year", () => {
+    expect(describeDueDate("2027-01-01", "2026-12-31")).toBe("tomorrow");
+    expect(describeDueDate("2026-12-31", "2027-01-02")).toBe("2 days ago");
+    expect(describeDueDate("2027-01-08", "2026-12-31")).toBe("Fri 8 Jan 2027");
+  });
+});
+
+describe("daysBetween", () => {
+  // A day across a daylight saving change is 23 or 25 hours long.
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("counts calendar days across daylight saving changes", () => {
+    vi.stubEnv("TZ", "Australia/Sydney");
+    // Clocks go forward on 4 October 2026 and back on 5 April 2026.
+    expect(daysBetween("2026-10-03", "2026-10-05")).toBe(2);
+    expect(daysBetween("2026-04-04", "2026-04-06")).toBe(2);
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    // Clocks go forward on 8 March 2026 and back on 1 November 2026.
+    expect(daysBetween("2026-03-07", "2026-03-09")).toBe(2);
+    expect(daysBetween("2026-11-02", "2026-10-31")).toBe(-2);
   });
 });
