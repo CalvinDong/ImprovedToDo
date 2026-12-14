@@ -1,146 +1,187 @@
-import type { SortOption, SortState } from "../model/taskTypes";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  DEFAULT_SORT,
+  TASK_SORT_OPTIONS,
+  type SortDirection,
+  type TaskSort,
+} from "../model/taskSort";
 
-type SortDropdownProps<T extends string> = {
-  options: readonly SortOption<T>[];
-  sort: SortState<T>;
-  defaultState: SortState<T>;
-  onSortChange: (sort: SortState<T>) => void;
-};
+interface Props {
+  /** What is being sorted, for screen readers */
+  label: string;
+  sort: TaskSort;
+  onSortChange: (sort: TaskSort) => void;
+}
 
-export default function SortDropdown<T extends string>({
-  options,
-  sort,
-  defaultState,
-  onSortChange,
-}: SortDropdownProps<T>) {
-  const selectedOption = options.find((option) => option.value === sort.field);
-  const showDirection = selectedOption?.supportsDirection ?? false;
-  const defaultSelected = sort.field === defaultState.field;
+const DIRECTIONS: SortDirection[] = ["asc", "desc"];
+
+export default function TaskSortDropdown({ label, sort, onSortChange }: Props) {
+  const [isOpen, setIsOpen] = useState(false);
+  const menuId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const isSorted = sort.field !== DEFAULT_SORT.field;
+  const selectedOption = TASK_SORT_OPTIONS.find(({ field }) => field === sort.field);
+  const directions = selectedOption?.directions;
+  const otherDirection = sort.direction === "asc" ? "desc" : "asc";
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function closeIfOutside(event: PointerEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
+    }
+
+    // Listens while capturing, as the pages stop some presses from bubbling up.
+    document.addEventListener("pointerdown", closeIfOutside, true);
+    return () => document.removeEventListener("pointerdown", closeIfOutside, true);
+  }, [isOpen]);
+
+  function close() {
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  function choose(newSort: TaskSort) {
+    onSortChange(newSort);
+    close();
+  }
+
+  const buttonClass = `btn btn-sm join-item font-medium ${
+    isSorted
+      ? "border-primary/20 bg-primary/10 text-primary hover:bg-primary/20"
+      : "border-base-300 bg-base-100"
+  }`;
 
   return (
-    <div className={`flex gap-0.5 ${defaultSelected ? "" : "border-solid border-2 border-accent/75 rounded-md"}`}>
-       { !defaultSelected ?
+    <div
+      ref={containerRef}
+      role="group"
+      aria-label={`Sort ${label}`}
+      className={`dropdown dropdown-end ${isOpen ? "dropdown-open" : ""}`}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && isOpen) close();
+      }}
+      onBlur={(e) => {
+        // Only when tabbing away. Pressing on something that can't be focused also
+        // blurs, without a related target.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) {
+          setIsOpen(false);
+        }
+      }}
+    >
+      <div className="join">
         <button
-          className={`btn btn-sm btn-ghost btn-base-100 bg-error/75 border border-base-300 font-extrabold hover:bg-error`}
-          onClick={() =>
-                      onSortChange(defaultState)
-                    }
-        >
-          X
-        </button> : <></>
-      }
-      <div className="dropdown dropdown-end">
-        <button
-          tabIndex={0}
+          ref={triggerRef}
           type="button"
-          className="btn btn-sm btn-ghost border border-base-300 bg-base-100 font-medium"
+          className={buttonClass}
+          aria-label={isSorted ? `Sort: ${selectedOption?.label}` : "Sort"}
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? menuId : undefined}
+          onClick={() => setIsOpen(!isOpen)}
         >
-          Sort: {selectedOption?.label ?? "Select"}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth={2}
+            stroke="currentColor"
+            className="size-4"
+            aria-hidden="true"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5"
+            />
+          </svg>
+          {isSorted ? selectedOption?.label : "Sort"}
         </button>
+        {directions && (
+          <button
+            type="button"
+            className={`${buttonClass} px-2`}
+            aria-label={`${directions[sort.direction]}. Switch to ${directions[otherDirection]}`}
+            title={directions[sort.direction]}
+            onClick={() => onSortChange({ ...sort, direction: otherDirection })}
+          >
+            {sort.direction === "asc" ? "↑" : "↓"}
+          </button>
+        )}
+      </div>
 
+      {isOpen && (
         <div
-          tabIndex={-1}
-          className="dropdown-content z-100 mt-2 w-max rounded-2xl border border-base-300 bg-base-100 p-2 shadow-lg"
+          id={menuId}
+          className="dropdown-content z-100 mt-2 w-52 rounded-2xl border border-base-300 bg-base-100 p-2 shadow-lg"
         >
-          <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-base-content/50">
-            Sort by
-          </div>
+          <OptionGroup label="Sort by">
+            {TASK_SORT_OPTIONS.map(({ field, label }) => (
+              <Option
+                key={field}
+                label={label}
+                isSelected={field === sort.field}
+                onClick={() =>
+                  choose(field === "default" ? DEFAULT_SORT : { ...sort, field })
+                }
+              />
+            ))}
+          </OptionGroup>
 
-          <ul className="menu gap-1 p-0">
-            {options.map((option) => {
-              const selected = sort.field === option.value;
-
-              return (
-                <li key={option.value}>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      onSortChange({
-                        field: option.value,
-                        direction: sort.direction,
-                      });
-
-                      (e.currentTarget as HTMLElement).blur(); // 👈 closes dropdown
-                    }}
-                    className={`justify-between rounded-xl px-3 py-2 text-sm ${
-                      selected ? "bg-base-200 font-semibold w-max" : ""
-                    }`}
-                  >
-                      <span>{option.label}</span>
-                      {selected && <span className="text-base-content/50">✓</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          {showDirection && (
+          {directions && (
             <>
               <div className="my-2 border-t border-base-300" />
-
-              <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-base-content/50">
-                Order
-              </div>
-
-              <ul className="menu gap-1 p-0">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onSortChange({
-                        field: sort.field,
-                        direction: "asc",
-                      })
-                    }
-                    className={`justify-between rounded-xl px-3 py-2 text-sm ${
-                      sort.direction === "asc" ? "bg-base-200 font-semibold" : ""
-                    }`}
-                  >
-                    <span>Ascending</span>
-                    {sort.direction === "asc" && (
-                      <span className="text-base-content/50">↑</span>
-                    )}
-                  </button>
-                </li>
-
-                <li>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onSortChange({
-                        field: sort.field,
-                        direction: "desc",
-                      })
-                    }
-                    className={`justify-between rounded-xl px-3 py-2 text-sm ${
-                      sort.direction === "desc" ? "bg-base-200 font-semibold" : ""
-                    }`}
-                  >
-                    <span>Descending</span>
-                    {sort.direction === "desc" && (
-                      <span className="text-base-content/50">↓</span>
-                    )}
-                  </button>
-                </li>
-              </ul>
+              <OptionGroup label="Order">
+                {DIRECTIONS.map((direction) => (
+                  <Option
+                    key={direction}
+                    label={directions[direction]}
+                    isSelected={direction === sort.direction}
+                    onClick={() => choose({ ...sort, direction })}
+                  />
+                ))}
+              </OptionGroup>
+              <p className="px-3 pt-2 pb-1 text-xs text-base-content/60">
+                Switch to My order to drag tasks.
+              </p>
             </>
           )}
         </div>
-      </div>
-      { showDirection ?
-        <button
-          className="btn btn-sm btn-ghost border border-base-300 bg-base-100 font-medium"
-          onClick={() =>
-                      onSortChange({
-                        field: sort.field,
-                        direction: sort.direction === "desc" ? "asc" : "desc"
-                      })
-                    }
-        >
-          {sort.direction === "asc" ? " ↑" : " ↓"}
-        </button> : <></>
-      }
+      )}
     </div>
+  );
+}
 
+function OptionGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label}>
+      <div className="px-3 py-2 text-xs font-semibold text-base-content/60">{label}</div>
+      <ul className="menu w-full gap-1 p-0">{children}</ul>
+    </div>
+  );
+}
+
+interface OptionProps {
+  label: string;
+  isSelected: boolean;
+  onClick: () => void;
+}
+
+function Option({ label, isSelected, onClick }: OptionProps) {
+  return (
+    <li>
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        className={`justify-between rounded-lg px-3 py-2 text-sm ${
+          isSelected ? "bg-primary/10 font-semibold text-primary" : ""
+        }`}
+        onClick={onClick}
+      >
+        {label}
+        {isSelected && <span aria-hidden="true">✓</span>}
+      </button>
+    </li>
   );
 }

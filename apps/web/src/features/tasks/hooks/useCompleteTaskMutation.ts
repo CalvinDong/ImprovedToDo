@@ -24,7 +24,11 @@ export function useCompleteTaskMutation(list: string) {
       queryClient.setQueryData<TaskViewModel[]>(queryKey, (old = []) =>
         old.map((task) =>
           task.id === id
-            ? { ...task, completed: completed.completed }
+            ? {
+                ...task,
+                completed: completed.completed,
+                completedAtUtc: completed.completed ? new Date().toISOString() : null,
+              }
             : task
         )
       );

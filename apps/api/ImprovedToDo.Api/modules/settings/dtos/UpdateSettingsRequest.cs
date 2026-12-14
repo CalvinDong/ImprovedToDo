@@ -1,0 +1,7 @@
+namespace Api.Dtos.Settings;
+
+/// <summary>Settings that are left out keep their current value.</summary>
+public sealed class UpdateSettingsRequest
+{
+    public bool? KeepFinishedTasksInWeek { get; set; }
+}

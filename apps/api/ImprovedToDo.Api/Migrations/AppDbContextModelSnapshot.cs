@@ -16,7 +16,7 @@ namespace ImprovedToDo.Api.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.10")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -454,6 +454,26 @@ namespace ImprovedToDo.Api.Migrations
                     b.ToTable("Tags");
                 });
 
+            modelBuilder.Entity("TaskPlan", b =>
+                {
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LexoRank")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("PlannedDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("TaskId");
+
+                    b.ToTable("TaskPlans");
+                });
+
             modelBuilder.Entity("TodoItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -463,14 +483,17 @@ namespace ImprovedToDo.Api.Migrations
                     b.Property<bool>("Completed")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<DateTimeOffset?>("DueDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("LexoRank")
                         .IsRequired()
@@ -567,6 +590,19 @@ namespace ImprovedToDo.Api.Migrations
                     b.ToTable("TodoSubItems");
                 });
 
+            modelBuilder.Entity("UserSettings", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("KeepFinishedTasksInWeek")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserSettings");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -653,6 +689,15 @@ namespace ImprovedToDo.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TaskPlan", b =>
+                {
+                    b.HasOne("TodoItem", null)
+                        .WithOne("Plan")
+                        .HasForeignKey("TaskPlan", "TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TodoItem", b =>
                 {
                     b.HasOne("TodoList", "TodoList")
@@ -712,6 +757,15 @@ namespace ImprovedToDo.Api.Migrations
                     b.Navigation("TodoItem");
                 });
 
+            modelBuilder.Entity("UserSettings", b =>
+                {
+                    b.HasOne("ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("UserSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication", b =>
                 {
                     b.Navigation("Authorizations");
@@ -731,6 +785,8 @@ namespace ImprovedToDo.Api.Migrations
 
             modelBuilder.Entity("TodoItem", b =>
                 {
+                    b.Navigation("Plan");
+
                     b.Navigation("SubItems");
 
                     b.Navigation("TodoItemTags");

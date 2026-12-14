@@ -24,7 +24,7 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [accessToken, setAccessToken] = useState<string | null>(() => getAccessToken());
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => hasAuth());
-  const [isLoggingOut, setIsLoggingOut] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   async function login(): Promise<void> {
     await beginLogin();

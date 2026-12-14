@@ -6,11 +6,17 @@ import { useQuery } from "@tanstack/react-query";
 import { tasksQueryOptions } from "../../api/taskQueries.ts";
 import { useUpdateTaskMutation } from "../../hooks/useUpdateTaskMutation.ts";
 import { useDeleteTaskMutation } from "../../hooks/useDeleteTaskMutation.ts";
+import { usePlanTask } from "../../hooks/usePlanTask.ts";
+import { useToday } from "../../hooks/useToday.ts";
+import { getDueDate, getTaskPlan } from "../../model/taskPlan.ts";
 import { useAutoResizeTextarea } from "../../hooks/useAutoResizeTextArea.ts";
 
 import type { UpdateTaskRequest } from "@todo/contracts";
 
 import Checkbox from "../../components/TaskCheckbox.tsx";
+import TaskPlanControl from "../../components/TaskPlanControl.tsx";
+import DueDateLabel from "../../components/DueDateLabel.tsx";
+import DueDatePicker from "../../components/DueDatePicker.tsx";
 
 interface Props {
   selectedTaskId: string;
@@ -26,6 +32,8 @@ export default function SelectedTaskPanel({
     const completeTaskMutation = useCompleteTaskMutation(list);
     const updateTaskMutation = useUpdateTaskMutation(list);
     const deleteTaskMutation = useDeleteTaskMutation(list);
+    const today = useToday();
+    const { planTask, setDueDate, isError: isPlanError } = usePlanTask(list, today);
 
     const { data: tasks = [] } = useQuery(tasksQueryOptions(list));
 
@@ -57,6 +65,9 @@ export default function SelectedTaskPanel({
     }, [selectedTask?.id, selectedTask?.title, selectedTask?.description]);
 
     if (!selectedTask) return null;
+
+    const plan = getTaskPlan(selectedTask, today);
+    const isBeingCreated = selectedTask.id === selectedTask.clientId;
 
     const saveTaskEdits = () => {
         if (!selectedTask) return;
@@ -192,6 +203,64 @@ export default function SelectedTaskPanel({
                     exit={{ x: "2rem", opacity: 0 }}
                     transition={{ duration: 0.25 }}
                     className="divider">
+                </motion.div>
+
+                <motion.div
+                    initial={{ x: "2rem", opacity: 0 }}
+                    animate={{ x: "0rem", opacity: 1 }}
+                    exit={{ x: "2rem", opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="w-full"
+                >
+                    <TaskPlanControl
+                        plan={plan}
+                        disabled={isBeingCreated}
+                        onChange={(newPlan) => planTask(selectedTask.id, newPlan)}
+                    />
+                </motion.div>
+
+                <motion.div
+                    initial={{ x: "2rem", opacity: 0 }}
+                    animate={{ x: "0rem", opacity: 1 }}
+                    exit={{ x: "2rem", opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="divider"
+                >
+                </motion.div>
+
+                <motion.div
+                    initial={{ x: "2rem", opacity: 0 }}
+                    animate={{ x: "0rem", opacity: 1 }}
+                    exit={{ x: "2rem", opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="flex flex-col items-start gap-2"
+                >
+                    <DueDatePicker
+                        value={selectedTask.dueDate ?? null}
+                        min={today}
+                        // A lapsed plan still makes the task overdue, so it can be cleared too.
+                        canClear={
+                            !!selectedTask.dueDate ||
+                            (plan === "none" && getDueDate(selectedTask, today) !== null)
+                        }
+                        disabled={isBeingCreated}
+                        onChange={(dueDate) => setDueDate(selectedTask, dueDate)}
+                    />
+                    <DueDateLabel task={selectedTask} today={today} />
+                    {isPlanError && (
+                        <p role="alert" className="text-sm text-error">
+                            The change could not be saved. Please try again.
+                        </p>
+                    )}
+                </motion.div>
+
+                <motion.div
+                    initial={{ x: "2rem", opacity: 0 }}
+                    animate={{ x: "0rem", opacity: 1 }}
+                    exit={{ x: "2rem", opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="divider"
+                >
                 </motion.div>
 
                 <motion.div 

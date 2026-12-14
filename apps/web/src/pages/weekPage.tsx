@@ -1,8 +1,8 @@
 import { useOutletContext } from "react-router-dom";
-import TaskList from "../features/tasks/components/TaskList/TaskList"
+import WeekPlan from "../features/tasks/components/WeekPlan/WeekPlan";
 import type { AppShellOutletContext } from "../features/tasks/model/taskTypes";
 
-export default function HomePage() {
+export default function WeekPage() {
   const { setSelectedTaskId, setSelectedTaskPanelKey } =
     useOutletContext<AppShellOutletContext>();
 
@@ -13,14 +13,14 @@ export default function HomePage() {
 
   return (
     <div
-      className="h-full w-full p-6"
+      className="min-h-full w-full p-6"
       onMouseDown={() => {
         closePanel();
       }}
     >
       <div className="flex flex-col gap-3">
         <div onMouseDown={(e) => e.stopPropagation()}>
-            <TaskList list="tasks" />
+            <WeekPlan list="tasks" />
         </div>
       </div>
     </div>

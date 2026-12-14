@@ -82,9 +82,10 @@ export default function AppShellLayout() {
       {/* LEFT PANEL */}
       <aside className="min-w-0 overflow-hidden border-base-300 bg-base-100 p-4" onMouseDown={closePanel}>
         <div className="flex flex-col" onMouseDown={(e) => e.stopPropagation()}>
-              <Link to="/" className="my-1.5">Home</Link>
-              <Link to="/the-day" className="my-1.5">The Day</Link>
+              <Link to="/the-week" className="my-1.5">The Week</Link>
+              <Link to="/all-tasks" className="my-1.5">All Tasks</Link>
               <Link to="/profile" className="my-1.5">Profile</Link>
+              <Link to="/settings" className="my-1.5">Settings</Link>
               <button className="btn btn-primary" onClick={logout}>
                 Logout
               </button>

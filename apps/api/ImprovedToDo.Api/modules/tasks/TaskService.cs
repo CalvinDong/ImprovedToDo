@@ -37,6 +37,9 @@ public class TaskService : ITaskService
             UserId = userId
         };
 
+        await SetPlan(
+            taskItem, request.PlannedWeekStart, request.PlannedDate, request.WeekLexoRank, ct);
+
         _context.TodoItems.Add(taskItem);
         try
         {
@@ -67,11 +70,16 @@ public class TaskService : ITaskService
             tasksQuery = tasksQuery.Where(x => x.Title.Contains(query.Search) || 
                                                (x.Description != null && x.Description.Contains(query.Search)));
         
-        return await tasksQuery
-            .OrderBy(x => x.LexoRank)
-            .ThenBy(x => x.CreatedAt)
+        var tasks = await tasksQuery
             .Select(TaskResponse.Projection)
             .ToListAsync(ct);
+
+        // Sorted here because ranks need an ordinal comparison, and the database's
+        // collation may not put capitals before lowercase letters.
+        return tasks
+            .OrderBy(x => x.LexoRank, StringComparer.Ordinal)
+            .ThenBy(x => x.CreatedAtUtc)
+            .ToList();
     }
 
     public async Task<TaskResponse> GetTaskById(Guid id, string userId, CancellationToken ct)
@@ -104,8 +112,12 @@ public class TaskService : ITaskService
         if (request.DueDateSet)
             task.DueDate = request.DueDate;
 
+        if (request.PlanSet)
+            await SetPlan(
+                task, request.PlannedWeekStart, request.PlannedDate, request.WeekLexoRank, ct);
+
         if (request.Completed.HasValue)
-            task.Completed = request.Completed.Value;
+            SetCompleted(task, request.Completed.Value);
 
         if (request.TodoListId.HasValue)
         {
@@ -160,7 +172,7 @@ public class TaskService : ITaskService
         if (task is null)
             throw new NotFoundException("Task not found.");
 
-        task.Completed = request.Completed;
+        SetCompleted(task, request.Completed);
         task.UpdatedAt = DateTimeOffset.UtcNow;
 
         try
@@ -213,24 +225,42 @@ public class TaskService : ITaskService
     if (afterTask is not null && afterTask.TodoListId != task.TodoListId)
         throw new ValidationException("After task must belong to the same list.");
 
-    if (beforeTask is not null && afterTask is not null &&
-        string.CompareOrdinal(beforeTask.LexoRank, afterTask.LexoRank) >= 0)
+    if (request.Order == TaskOrder.Week)
+    {
+        if (task.Plan is null)
+            throw new ValidationException("Only a planned task can be moved within a week.");
+
+        if (beforeTask is not null && beforeTask.Plan?.WeekStart != task.Plan.WeekStart)
+            throw new ValidationException("Before task must be planned for the same week.");
+
+        if (afterTask is not null && afterTask.Plan?.WeekStart != task.Plan.WeekStart)
+            throw new ValidationException("After task must be planned for the same week.");
+    }
+
+    var beforeRank = GetRank(beforeTask, request.Order);
+    var afterRank = GetRank(afterTask, request.Order);
+
+    if (beforeRank is not null && afterRank is not null &&
+        string.CompareOrdinal(beforeRank, afterRank) >= 0)
         throw new ValidationException("Before task must be ordered before the after task.");
 
-    var newRank = (beforeTask, afterTask) switch
+    var newRank = (beforeRank, afterRank) switch
     {
         (null, null) => LexoRankCalculator.InitialRank(),
 
-        (null, not null) => LexoRankCalculator.Before(afterTask.LexoRank),
+        (null, not null) => LexoRankCalculator.Before(afterRank),
 
-        (not null, null) => LexoRankCalculator.After(beforeTask.LexoRank),
+        (not null, null) => LexoRankCalculator.After(beforeRank),
 
         (not null, not null) => LexoRankCalculator.Between(
-            beforeTask.LexoRank,
-            afterTask.LexoRank)
+            beforeRank,
+            afterRank)
     };
 
-    task.LexoRank = newRank;
+    if (request.Order == TaskOrder.Week)
+        task.Plan!.LexoRank = newRank;
+    else
+        task.LexoRank = newRank;
 
     try
     {
@@ -243,4 +273,48 @@ public class TaskService : ITaskService
 
     return TaskResponse.FromEntity(task);
 }
+
+    private static void SetCompleted(TodoItem task, bool completed)
+    {
+        // Completing a task again doesn't change when it was first completed.
+        if (task.Completed == completed) return;
+
+        task.Completed = completed;
+        task.CompletedAt = completed ? DateTimeOffset.UtcNow : null;
+    }
+
+    private static string? GetRank(TodoItem? task, TaskOrder order) =>
+        order == TaskOrder.Week ? task?.Plan?.LexoRank : task?.LexoRank;
+
+    private async Task SetPlan(
+        TodoItem task, DateOnly? weekStart, DateOnly? date, string? rank, CancellationToken ct)
+    {
+        if (weekStart is null)
+        {
+            task.Plan = null;
+            return;
+        }
+
+        if (rank is null)
+            rank = task.Plan?.WeekStart == weekStart
+                ? task.Plan.LexoRank
+                : await GetRankAtEndOfWeek(task.UserId, weekStart.Value, ct);
+
+        task.Plan ??= new TaskPlan();
+        task.Plan.WeekStart = weekStart.Value;
+        task.Plan.PlannedDate = date;
+        task.Plan.LexoRank = rank;
+    }
+
+    private async Task<string> GetRankAtEndOfWeek(
+        string userId, DateOnly weekStart, CancellationToken ct)
+    {
+        var ranks = await _context.TodoItems
+            .Where(x => x.UserId == userId && x.Plan!.WeekStart == weekStart)
+            .Select(x => x.Plan!.LexoRank)
+            .ToListAsync(ct);
+
+        // Compared here for the same reason as in GetTasks.
+        return LexoRankCalculator.Between(ranks.Max(StringComparer.Ordinal), null);
+    }
 }

@@ -8,6 +8,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<TodoList> TodoLists => Set<TodoList>();
     public DbSet<TodoItem> TodoItems => Set<TodoItem>();
+    public DbSet<TaskPlan> TaskPlans => Set<TaskPlan>();
+    public DbSet<UserSettings> UserSettings => Set<UserSettings>();
     public DbSet<TodoSubItem> TodoSubItems => Set<TodoSubItem>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<TodoItemTag> TodoItemTags => Set<TodoItemTag>();
@@ -29,6 +31,29 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithOne(s => s.TodoItem)
             .HasForeignKey(s => s.TodoItemId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<UserSettings>()
+            .HasKey(x => x.UserId);
+
+        builder.Entity<UserSettings>()
+            .HasOne<ApplicationUser>()
+            .WithOne()
+            .HasForeignKey<UserSettings>(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<TaskPlan>()
+            .HasKey(x => x.TaskId);
+
+        builder.Entity<TodoItem>()
+            .HasOne(i => i.Plan)
+            .WithOne()
+            .HasForeignKey<TaskPlan>(p => p.TaskId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Otherwise a task loaded without its plan would look like an unplanned one.
+        builder.Entity<TodoItem>()
+            .Navigation(i => i.Plan)
+            .AutoInclude();
 
         builder.Entity<TodoItemTag>()
             .HasKey(x => new { x.TodoItemId, x.TagId });

@@ -1,22 +1,19 @@
 import { useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { tasksQueryOptions } from "../../api/taskQueries";
-import { isSortableOperation, useSortable } from '@dnd-kit/react/sortable';
-import { DragDropProvider, type DragEndEvent } from '@dnd-kit/react';
-import { arrayMove } from '@dnd-kit/helpers';
 import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation.ts";
-import { useCreateTaskMutation } from "../../hooks/useCreateTaskMutation.ts";
+import { useAddTask } from "../../hooks/useAddTask.ts";
 import { useReorderTaskMutation } from "../../hooks/useReorderTaskMutation.ts";
-import { LexoRank } from "../../model/lexoRank.ts";
+import { useToday } from "../../hooks/useToday.ts";
+import { DEFAULT_SORT, sortTasks } from "../../model/taskSort.ts";
 
 import TaskCard from "./TaskCard.tsx";
-import Checkbox from "../../components/TaskCheckbox.tsx";
-import SortDropdown from "../../components/TaskSortDropdown.tsx";
+import AddTaskInput from "../../components/AddTaskInput.tsx";
+import SortableTaskList from "../../components/SortableTaskList.tsx";
+import TaskSortDropdown from "../../components/TaskSortDropdown.tsx";
 
-import type { CreateTaskMutationInput, TaskViewModel } from "../../model/taskTypes.ts";
 import type { AppShellOutletContext } from "../../model/taskTypes.ts";
-import type { SortState } from "../../model/taskTypes.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
 
 
@@ -25,96 +22,15 @@ interface Props {
   list: string;
 }
 
-type SortableProps = {
-  item: TaskViewModel;
-  index: number;
-};
-
 const TaskList = ({ list }: Props) => {
-    /*const createRange = (start: number, end: number, step: number = 1): number[] => {
-        const length = Math.max(Math.ceil((end - start) / step), 0);
-        return Array.from({ length }, (_, i) => start + i * step);
-    };
-
-    type Sortable2Props = {
-        id: number;
-        index: number;
-    };
-
-    function Sortable2({ id, index }: Sortable2Props) {
-        const {ref} = useSortable({id, index});
-
-        return (
-            <li ref={ref} className="item">Item {id}</li>
-        );
-    }
-
-    const [items, setItems] = useState(createRange(0, 100));*/
-
     const { setSelectedTaskId, selectedTaskId, setSelectedTaskPanelKey, selectedTaskPanelKey } = useOutletContext<AppShellOutletContext>();
-    const defaultOption = { value: "default", label: "Default", supportsDirection: false }
-    const defaultState: SortState<string> = { field: "default", direction: "asc"}
-    const sortOptions = [
-        defaultOption,
-        { value: "created", label: "Created date", supportsDirection: true },
-        { value: "edited", label: "Edited date", supportsDirection: true },
-        { value: "alphabetical", label: "Alphabetical", supportsDirection: true },
-        { value: "tags", label: "Tags", supportsDirection: true },
-    ] as const;
-
-    type TaskSortField = (typeof sortOptions)[number]["value"];
-    const [sort, setSort] = useState<SortState<TaskSortField>>(defaultState);
+    const [sort, setSort] = useState(DEFAULT_SORT);
     const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
-    const quickAddInputRef = useRef<HTMLInputElement | null>(null);
 
-    useEffect(() => {
-        if (isQuickAddOpen) {
-            quickAddInputRef.current?.focus();
-        }
-    }, [isQuickAddOpen]);
-
+    const today = useToday();
     const completeTaskMutation = useCompleteTaskMutation(list);
-    const createTaskMutation = useCreateTaskMutation(list);
+    const { addTask } = useAddTask(list);
     const reorderTaskMutation = useReorderTaskMutation(list);
-
-    const handleSubmit = (title: string, openPanel: boolean) => {
-        const trimmed = title.trim();
-        if (!trimmed) return;
-
-        const response: CreateTaskMutationInput = {
-            clientId: crypto.randomUUID(),
-            title: title,
-            description: null,
-            listId: "",
-            lexoRank: LexoRank.between(tasks[tasks.length - 1].lexoRank)
-        }
-
-        if (openPanel) {
-            setSelectedTaskId(response.clientId);
-            setSelectedTaskPanelKey(response.clientId)
-        }
-
-        createTaskMutation.mutate(response, {
-            onSuccess: (newTask, _variables, context) => {
-                if (openPanel) {
-                    setSelectedTaskId((current) =>
-                        current === context?.clientId ? newTask.id : current
-                    );
-                }
-                tasks.concat(newTask);
-            },
-            onError: (_error, _variables, context) => {
-                if (openPanel) {
-                        setSelectedTaskId((current) =>
-                        current === context?.clientId ? null : current
-                    );
-                        setSelectedTaskPanelKey((current) =>
-                        current === context?.clientId ? null : current
-                    );
-                }
-            },
-        });
-    };
 
     function openPanel(id: string, clientId?: string){
         console.log("openPanel", { id, clientId });
@@ -125,101 +41,6 @@ const TaskList = ({ list }: Props) => {
         }
         setSelectedTaskId(id)
         setSelectedTaskPanelKey(clientId ?? id);
-    }
-
-    function handleDragEnd(event: Parameters<DragEndEvent>[0]) {
-        if (
-            event.canceled ||
-            sort.field !== "default" ||
-            !isSortableOperation(event.operation)
-        ) return;
-
-        const { source } = event.operation;
-
-        if (!source) return;
-
-        const taskId = String(source.id);
-        const sourceIndex = source.initialIndex;
-        const targetIndex = source.index;
-
-        if (sourceIndex === targetIndex) return;
-
-        const reorderedTasks = arrayMove(tasks, sourceIndex, targetIndex);
-        const previousTask = reorderedTasks[targetIndex - 1];
-        const nextTask = reorderedTasks[targetIndex + 1];
-        const lexoRank = LexoRank.between(
-            previousTask?.lexoRank,
-            nextTask?.lexoRank
-        );
-
-        reorderTaskMutation.mutate({
-            taskId,
-            sourceIndex,
-            targetIndex,
-            lexoRank,
-            beforeTaskId: previousTask?.id ?? null,
-            afterTaskId: nextTask?.id ?? null,
-        });
-    }
-
-    function Sortable({ item, index }: SortableProps) {
-        const [element, setElement] = useState<Element | null>(null);
-        const handleRef = useRef<HTMLButtonElement | null>(null);
-        const isCustomSort = sort.field === "default";
-        const {isDragging} = useSortable({
-            id: item.id, 
-            index, element, 
-            handle: handleRef,
-            disabled: !isCustomSort
-        });
-
-        /*const { isDragging } = useSortable({
-            id: item.id,
-            index,
-            element,
-            handle: handleRef,
-        });*/
-
-        return (
-            <div ref={setElement} data-shadow={isDragging || undefined}>
-                <TaskCard
-                    completed={item.completed}
-                    onClick={() => openPanel(item.id, item.clientId)}
-                >
-                    <div className="flex w-full min-w-0">
-                        <div className="flex flex-1 min-w-0 items-center gap-3">
-                            <div className="shrink-0 self-center">
-                            <Checkbox
-                                checked={item.completed}
-                                onChange={(checked) =>
-                                completeTaskMutation.mutate({
-                                    id: item.id,
-                                    completed: { completed: checked },
-                                })
-                                }
-                            />
-                            </div>
-
-                            <p
-                            className={`card-title flex-1 min-w-0 hover:cursor-default whitespace-pre-wrap break-all leading-tight ${
-                                item.completed ? "text-base-content/50 line-through" : ""
-                            }`}
-                            >
-                            {item.title}
-                            </p>
-                        </div>
-                        {isCustomSort ? <button
-                            ref={handleRef}
-                            type="button"
-                            className="shrink-0 cursor-grab"
-                            aria-label="Drag task"
-                        >
-                            ⋮⋮
-                        </button> : <div/>}
-                    </div>
-                </TaskCard>
-            </div>
-        );
     }
 
     const {
@@ -242,39 +63,6 @@ const TaskList = ({ list }: Props) => {
         return updated
     })*/ 
 
-    const sortedTasks = useMemo(() => {
-        const tasksCopy = [...tasks];
-
-        switch(sort.field){
-            case "created":
-                tasksCopy.sort((a, b) => {
-                    const aTime = new Date(a.createdAtUtc).getTime();
-                    const bTime = new Date(b.createdAtUtc).getTime();
-                    return sort.direction === "asc" ? aTime - bTime : bTime - aTime;
-                });
-                break;
-
-            case "edited":
-                tasksCopy.sort((a, b) => {
-                    const aTime = new Date(a.updatedAtUtc).getTime();
-                    const bTime = new Date(b.updatedAtUtc).getTime();
-                    return sort.direction === "asc" ? aTime - bTime : bTime - aTime;
-                });
-                break;
-                
-            case "alphabetical":
-                tasksCopy.sort((a, b) => {
-                    const result = a.title.localeCompare(b.title);
-                    return sort.direction === "asc" ? result : -result
-                });
-                break;
-
-            case "default":
-                break;
-        }
-        return tasksCopy;
-    }, [tasks, sort])
-
     if (isLoading) {
         return <div>Loading tasks...</div>;
     }
@@ -288,7 +76,7 @@ const TaskList = ({ list }: Props) => {
         <AnimatePresence mode="popLayout">
             <div className="h-full">
                 <div
-                    className="flex flex-col gap-3 mb-3 min-h-full"
+                    className="flex flex-col gap-3 min-h-full"
                     onMouseDown={() => {
                         /*if (e.target === e.currentTarget) {
                         setSelectedTaskId(null);
@@ -297,11 +85,10 @@ const TaskList = ({ list }: Props) => {
                     }}
                 >
                     <div className="flex items-center justify-between sticky top-0 z-50 bg-base-300">
-                        <h1 className="text-4xl font-bold">The Day</h1>
-                        <SortDropdown
-                            options={sortOptions}
+                        <h1 className="text-4xl font-bold">All Tasks</h1>
+                        <TaskSortDropdown
+                            label="All Tasks"
                             sort={sort}
-                            defaultState={defaultState}
                             onSortChange={setSort}
                         />
                     </div>
@@ -309,27 +96,14 @@ const TaskList = ({ list }: Props) => {
                     {isQuickAddOpen ? (
                         <div className="card card-xs h-18 overflow-hidden bg-base-200 shadow-sm">
                             <div className="flex min-h-0 flex-1 items-center px-4">
-                                <input
-                                    ref={quickAddInputRef}
-                                    type="text"
-                                    className="input h-auto min-h-0 w-full border-none bg-transparent p-0 leading-none shadow-none break-all
-                                                focus:border-none focus:ring-0 focus:shadow-none focus:outline-none"
-                                    placeholder="Add new task"
-                                    maxLength={100}
-                                    onClick={(e) => e.stopPropagation()}
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Escape") {
-                                            setIsQuickAddOpen(false);
-                                            return;
-                                        }
-
-                                        if (e.key === "Enter") {
-                                            const value = e.currentTarget.value.trim();
-                                            if (!value) return;
-                                            handleSubmit(value, e.shiftKey);
-                                            setIsQuickAddOpen(false);
-                                        }
+                                <AddTaskInput
+                                    label="Add new task"
+                                    autoFocus
+                                    onAdd={(title, openPanel) => {
+                                        addTask(title, openPanel);
+                                        setIsQuickAddOpen(false);
                                     }}
+                                    onCancel={() => setIsQuickAddOpen(false)}
                                 />
                             </div>
                             <button
@@ -372,39 +146,21 @@ const TaskList = ({ list }: Props) => {
                         </div>
                     )}
 
-                    <DragDropProvider onDragEnd={handleDragEnd}>
-                        {sortedTasks.map((item, index) => (
-                            <Sortable
-                                key={item.clientId ?? item.id}
-                                item={item}
-                                index={index}
-                            />
-                        ))}
-                    </DragDropProvider>
-
-                    {/*<ul className="list">
-                        {items.map((id, index) =>
-                            <Sortable2 key={id} id={id} index={index} />
-                        )}
-                    </ul>*/}
+                    <SortableTaskList
+                        tasks={sortTasks(tasks, sort, today)}
+                        order="all"
+                        allTasks={tasks}
+                        today={today}
+                        isSortable={sort.field === "default"}
+                        onMove={reorderTaskMutation.mutate}
+                        onOpen={(task) => openPanel(task.id, task.clientId)}
+                        onComplete={(id, completed) =>
+                            completeTaskMutation.mutate({ id, completed: { completed } })
+                        }
+                    />
 
                     <TaskCard>
-                        <input
-                        type="text"
-                        className="input shadow-none p-0 leading-none border-none bg-transparent w-full break-all
-                                    focus:outline-none focus:ring-0 focus:border-none focus:shadow-none"
-                        placeholder="Add new task"
-                        maxLength={100}
-                        onClick={(e) => e.stopPropagation()}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                            const value = e.currentTarget.value.trim();
-                            if (!value) return;
-                            handleSubmit(value, e.shiftKey);
-                            e.currentTarget.value = "";
-                            }
-                        }}
-                        />
+                        <AddTaskInput label="Add new task" onAdd={addTask} />
                     </TaskCard>
                 </div>
             </div>

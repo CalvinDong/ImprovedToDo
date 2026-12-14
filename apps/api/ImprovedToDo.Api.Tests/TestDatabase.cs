@@ -38,6 +38,15 @@ internal sealed class TestDatabase : IAsyncDisposable
                 .HasConversion(
                     value => value.UtcTicks,
                     value => new DateTimeOffset(value, TimeSpan.Zero));
+
+            // Like the common en_US collation in Postgres, and unlike SQLite's
+            // default, this doesn't sort capitals before lowercase letters.
+            builder.Entity<TodoItem>()
+                .Property(x => x.LexoRank)
+                .UseCollation("NOCASE");
+            builder.Entity<TaskPlan>()
+                .Property(x => x.LexoRank)
+                .UseCollation("NOCASE");
         }
     }
 }
