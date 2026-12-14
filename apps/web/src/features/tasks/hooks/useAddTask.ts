@@ -4,6 +4,7 @@ import type { TaskPlanDates } from "@todo/contracts";
 import { tasksQueryOptions } from "../api/taskQueries";
 import { LexoRank } from "../model/lexoRank";
 import { getRankAtEndOfWeek } from "../model/taskOrder";
+import { addDays } from "../model/taskPlan";
 import type { AppShellOutletContext } from "../model/taskTypes";
 import { useCreateTaskMutation } from "./useCreateTaskMutation";
 
@@ -41,7 +42,11 @@ export function useAddTask(list: string) {
       description: null,
       listId: "",
       lexoRank: LexoRank.between(tasks.at(-1)?.lexoRank),
-      ...(weekStart && { weekLexoRank: getRankAtEndOfWeek(tasks, weekStart) }),
+      ...(weekStart && {
+        weekLexoRank: getRankAtEndOfWeek(tasks, weekStart),
+        // A planned task is due by its planned day, or the end of its week.
+        dueDate: planDates?.plannedDate ?? addDays(weekStart, 6),
+      }),
       ...planDates,
     });
   }

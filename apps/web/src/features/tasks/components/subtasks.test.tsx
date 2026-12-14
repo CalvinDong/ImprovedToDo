@@ -426,6 +426,106 @@ describe("reordering subtasks", () => {
   });
 });
 
+describe("subtasks due after their task", () => {
+  /** A task due on the given day, with subtasks due on these days. */
+  function seedWithDates(
+    taskFields: Partial<TaskDto>,
+    subtasks: Record<string, { dueDate: string | null; completed?: boolean }>
+  ) {
+    const task = seedTask("Plan trip", {}, taskFields);
+    task.subtasks = Object.entries(subtasks).map(([title, fields]) =>
+      server.subtask(title, fields)
+    );
+    return task;
+  }
+  const rowWarning = (title: string) =>
+    subtaskRow(title).queryByRole("img", { name: /^Due after the task/ });
+  const cardWarning = () => card("Plan trip").queryByRole("img", { name: /due after this task$/ });
+
+  it("flags a late subtask in red in the panel and on the card", async () => {
+    seedWithDates({ dueDate: "2026-12-18" }, {
+      "On time": { dueDate: "2026-12-17" },
+      "Same day": { dueDate: "2026-12-18" },
+      Late: { dueDate: "2026-12-19" },
+    });
+    await openPage("/all-tasks");
+    await openTask("Plan trip");
+
+    expect(rowWarning("Late")!.getAttribute("aria-label")).toBe("Due after the task (Fri 18 Dec)");
+    expect(isRed(subtaskRow("Late").getByText("Due Sat 19 Dec"))).toBe(true);
+    expect(rowWarning("On time")).toBeNull();
+    expect(rowWarning("Same day")).toBeNull();
+    expect(isRed(subtaskRow("On time").getByText("Due Thu 17 Dec"))).toBe(false);
+    expect(cardWarning()!.getAttribute("aria-label")).toBe("1 subtask is due after this task");
+  });
+
+  it("counts every late subtask on the card", async () => {
+    seedWithDates({ dueDate: "2026-12-18" }, {
+      Late: { dueDate: "2026-12-19" },
+      Later: { dueDate: "2027-01-02" },
+    });
+    await openPage("/all-tasks");
+    await screen.findByText("Plan trip");
+
+    expect(cardWarning()!.getAttribute("aria-label")).toBe("2 subtasks are due after this task");
+  });
+
+  it("goes by the date a plan gives a task without its own due date", async () => {
+    seedWithDates({ plannedWeekStart: "2026-12-14" }, {
+      Sunday: { dueDate: "2026-12-20" },
+      Monday: { dueDate: "2026-12-21" },
+    });
+    await openPage("/all-tasks");
+    await openTask("Plan trip");
+
+    expect(rowWarning("Monday")!.getAttribute("aria-label")).toBe("Due after the task (Sun 20 Dec)");
+    expect(rowWarning("Sunday")).toBeNull();
+  });
+
+  it("does not flag a finished subtask, or any on a finished task", async () => {
+    seedWithDates({ dueDate: "2026-12-18" }, { Done: { dueDate: "2026-12-19", completed: true } });
+    seedTask("Finished", {}, { dueDate: "2026-12-18", completed: true }).subtasks = [
+      server.subtask("Late", { dueDate: "2026-12-19" }),
+    ];
+    await openPage("/all-tasks");
+    await openTask("Plan trip");
+
+    expect(rowWarning("Done")).toBeNull();
+    expect(cardWarning()).toBeNull();
+    expect(card("Finished").queryByRole("img", { name: /due after this task$/ })).toBeNull();
+  });
+
+  it("flags a subtask once the task's due date moves before it, and clears once it moves back", async () => {
+    seedWithDates({ dueDate: "2026-12-20" }, { Pack: { dueDate: "2026-12-19" } });
+    await openPage("/all-tasks");
+    await openTask("Plan trip");
+    expect(rowWarning("Pack")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Due date"), { target: { value: "2026-12-18" } });
+
+    await waitFor(() => expect(rowWarning("Pack")).not.toBeNull());
+    expect(cardWarning()).not.toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Due date"), { target: { value: "2026-12-22" } });
+
+    await waitFor(() => expect(rowWarning("Pack")).toBeNull());
+    expect(cardWarning()).toBeNull();
+  });
+
+  it("flags a subtask given a date after its task's", async () => {
+    const task = seedWithDates({ dueDate: "2026-12-18" }, { Pack: { dueDate: null } });
+    await openPage("/all-tasks");
+    await openTask("Plan trip");
+
+    await user.click(subtaskRow("Pack").getByRole("button", { name: 'Set due date of subtask "Pack"' }));
+    await user.paste("2026-12-24");
+
+    await waitFor(() => expect(task.subtasks[0].dueDate).toBe("2026-12-24"));
+    expect(rowWarning("Pack")).not.toBeNull();
+    expect(cardWarning()).not.toBeNull();
+  });
+});
+
 describe("completing a task with subtasks", () => {
   it("leaves its subtasks alone by default", async () => {
     const task = seedTask("Plan trip", { Pack: false });

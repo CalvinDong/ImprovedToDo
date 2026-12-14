@@ -6,7 +6,7 @@ import {
   getTaskPlan,
   toClearedDueDateUpdate,
   toDueDateUpdate,
-  toPlanDates,
+  toPlanUpdate,
 } from "../model/taskPlan";
 import type { TaskPlan, TaskViewModel } from "../model/taskTypes";
 import { useUpdateTaskMutation } from "./useUpdateTaskMutation";
@@ -45,7 +45,9 @@ export function usePlanTask(list: string, today: string) {
   }
 
   function planTask(taskId: string, plan: TaskPlan) {
-    update(taskId, { planSet: true, ...toPlanDates(plan, today) });
+    const tasks = queryClient.getQueryData(tasksQueryOptions(list).queryKey) ?? [];
+    const task = tasks.find(({ id }) => id === taskId);
+    update(taskId, toPlanUpdate({ dueDate: task?.dueDate }, plan, today));
   }
 
   function setDueDate(task: TaskViewModel, dueDate: string | null) {

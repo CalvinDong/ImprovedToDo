@@ -56,7 +56,48 @@ export function toPlanDates(plan: TaskPlan, today: string): Required<TaskPlanDat
   };
 }
 
+/** A due date as it is shown, e.g. "Sun 20 Dec", with the year if it isn't this one. */
+export function formatDueDate(dueDate: string, today: string) {
+  const isThisYear = dueDate.slice(0, 4) === today.slice(0, 4);
+
+  return fromDateKey(dueDate)
+    .toLocaleDateString("en-AU", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: isThisYear ? undefined : "numeric",
+    })
+    .replace(",", "");
+}
+
 type TaskDates = Pick<TaskDto, "dueDate" | "plannedWeekStart" | "plannedDate">;
+
+/** The day a plan makes a task due by: today, or the Sunday of this week. */
+export function getPlanDueDate(plan: TaskPlan, today: string): string | null {
+  if (plan === "today") return today;
+  if (plan === "week") return addDays(getWeekStart(today), 6);
+  return null;
+}
+
+/**
+ * Planning a task also makes it due by the planned day. A later due date is
+ * pulled in to that day, but an earlier one is kept, so a deadline is never
+ * pushed back. Taking a task out of the plan leaves its due date alone.
+ */
+export function toPlanUpdate(
+  task: Pick<TaskDto, "dueDate">,
+  plan: TaskPlan,
+  today: string
+): UpdateTaskRequest {
+  const planDueDate = getPlanDueDate(plan, today);
+  const pullsIn = planDueDate !== null && (!task.dueDate || task.dueDate > planDueDate);
+
+  return {
+    planSet: true,
+    ...toPlanDates(plan, today),
+    ...(pullsIn && { dueDateSet: true, dueDate: planDueDate }),
+  };
+}
 
 /**
  * The user's own due date if there is one, otherwise the planned day, or the

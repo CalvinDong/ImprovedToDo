@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getRankAtEndOfSubtasks, getSubtaskMove } from "./subtasks";
-import type { SubtaskViewModel } from "./taskTypes";
+import {
+  getLateSubtasks,
+  getRankAtEndOfSubtasks,
+  getSubtaskMove,
+  lateSubtasksLabel,
+} from "./subtasks";
+import type { SubtaskViewModel, TaskViewModel } from "./taskTypes";
 
 function subtask(id: string, lexoRank: string): SubtaskViewModel {
   return { id, title: id, completed: false, lexoRank };
@@ -49,5 +54,52 @@ describe("getRankAtEndOfSubtasks", () => {
     const rank = getRankAtEndOfSubtasks([c, a, b]);
 
     expect(isBetween(rank, c.lexoRank)).toBe(true);
+  });
+});
+
+describe("getLateSubtasks", () => {
+  const TODAY = "2026-12-16";
+  const due = (id: string, dueDate: string | null, completed = false): SubtaskViewModel => ({
+    id, title: id, completed, lexoRank: id, dueDate,
+  });
+  const taskWith = (fields: Partial<TaskViewModel>, subtasks: SubtaskViewModel[]): TaskViewModel => ({
+    id: "task", title: "Task", completed: false, lexoRank: "U",
+    createdAtUtc: "2026-12-01T00:00:00Z", updatedAtUtc: "2026-12-01T00:00:00Z",
+    subtasks, ...fields,
+  });
+  const lateIds = (task: TaskViewModel) => getLateSubtasks(task, TODAY).late.map(({ id }) => id);
+
+  it("finds open subtasks due after the task's own due date, and only those", () => {
+    const task = taskWith({ dueDate: "2026-12-18" }, [
+      due("before", "2026-12-17"),
+      due("same day", "2026-12-18"),
+      due("after", "2026-12-19"),
+      due("no date", null),
+      due("after but done", "2026-12-25", true),
+    ]);
+
+    expect(lateIds(task)).toEqual(["after"]);
+    expect(getLateSubtasks(task, TODAY).taskDueDate).toBe("2026-12-18");
+  });
+
+  it("goes by the date a plan gives a task without its own due date", () => {
+    const task = taskWith({ plannedWeekStart: "2026-12-14" }, [
+      due("Sunday", "2026-12-20"),
+      due("Monday", "2026-12-21"),
+    ]);
+
+    expect(lateIds(task)).toEqual(["Monday"]);
+  });
+
+  it("finds nothing late for a task without a due date, or a completed one", () => {
+    expect(lateIds(taskWith({}, [due("any", "2027-01-01")]))).toEqual([]);
+    expect(
+      lateIds(taskWith({ dueDate: "2026-12-18", completed: true }, [due("after", "2026-12-19")]))
+    ).toEqual([]);
+  });
+
+  it("describes one or more late subtasks", () => {
+    expect(lateSubtasksLabel(1)).toBe("1 subtask is due after this task");
+    expect(lateSubtasksLabel(3)).toBe("3 subtasks are due after this task");
   });
 });

@@ -9,6 +9,8 @@ import TaskCard from "./TaskList/TaskCard";
 import Checkbox from "./TaskCheckbox";
 import DueDateLabel from "./DueDateLabel";
 import TaskProgress from "./TaskProgress";
+import LateSubtaskWarning from "./LateSubtaskWarning";
+import { getLateSubtasks, lateSubtasksLabel } from "../model/subtasks";
 
 interface CardProps {
   today: string;
@@ -87,6 +89,7 @@ function SortableTask({
   const isBeingCreated = task.id === task.clientId;
   const dueDate = getDueDate(task, today);
   const isDue = !task.completed && dueDate !== null && dueDate <= today;
+  const lateSubtasks = getLateSubtasks(task, today).late;
 
   const [element, setElement] = useState<Element | null>(null);
   const handleRef = useRef<HTMLButtonElement | null>(null);
@@ -126,6 +129,9 @@ function SortableTask({
                   highlightDueToday={!!onAddToToday}
                 />
                 <TaskProgress task={task} />
+                {lateSubtasks.length > 0 && (
+                  <LateSubtaskWarning label={lateSubtasksLabel(lateSubtasks.length)} />
+                )}
               </div>
             </div>
             {onAddToToday && isDue && (

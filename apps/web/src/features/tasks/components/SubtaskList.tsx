@@ -9,10 +9,12 @@ import {
   useUpdateSubtaskMutation,
 } from "../hooks/useSubtaskMutations";
 import { useAutoResizeTextarea } from "../hooks/useAutoResizeTextArea";
-import { getSubtaskMove, sortSubtasks } from "../model/subtasks";
+import { getLateSubtasks, getSubtaskMove, sortSubtasks } from "../model/subtasks";
 import type { SubtaskViewModel, TaskViewModel } from "../model/taskTypes";
 import Checkbox from "./TaskCheckbox";
 import { DueDateText } from "./DueDateLabel";
+import { formatDueDate } from "../model/taskPlan";
+import LateSubtaskWarning from "./LateSubtaskWarning";
 import TaskProgress from "./TaskProgress";
 
 const MAX_TITLE_LENGTH = 100;
@@ -39,6 +41,9 @@ export default function SubtaskList({ list, task, today, disabled }: Props) {
   const [newTitle, setNewTitle] = useState("");
   const [failedMoves, setFailedMoves] = useState(0);
   const subtasks = sortSubtasks(task.subtasks);
+  const { taskDueDate, late } = getLateSubtasks(task, today);
+  const lateWarning =
+    taskDueDate && `Due after the task (${formatDueDate(taskDueDate, today)})`;
 
   function addSubtask() {
     const title = newTitle.trim();
@@ -88,6 +93,9 @@ export default function SubtaskList({ list, task, today, disabled }: Props) {
               subtask={subtask}
               index={index}
               today={today}
+              lateWarning={
+                late.some(({ id }) => id === subtask.id) ? lateWarning || undefined : undefined
+              }
               onUpdate={(data) => updateSubtask.mutate({ subtaskId: subtask.id, data })}
               onDelete={() => deleteSubtask.mutate(subtask.id)}
             />
@@ -133,9 +141,11 @@ interface RowProps {
   today: string;
   onUpdate: (data: UpdateSubtaskRequest) => void;
   onDelete: () => void;
+  /** Says why, when the subtask is due after its task */
+  lateWarning?: string;
 }
 
-function SubtaskRow({ subtask, index, today, onUpdate, onDelete }: RowProps) {
+function SubtaskRow({ subtask, index, today, onUpdate, onDelete, lateWarning }: RowProps) {
   // Until the server has saved it, the subtask has no real id to change it by.
   const isSaving = !!subtask.isOptimistic;
   const name = `subtask "${subtask.title}"`;
@@ -244,6 +254,7 @@ function SubtaskRow({ subtask, index, today, onUpdate, onDelete }: RowProps) {
           dueDate={subtask.dueDate ?? null}
           completed={subtask.completed}
           today={today}
+          lateWarning={lateWarning}
           disabled={isSaving}
           onChange={(dueDate) => onUpdate({ dueDateSet: true, dueDate })}
         />
@@ -268,6 +279,7 @@ interface DueDateProps {
   dueDate: string | null;
   completed: boolean;
   today: string;
+  lateWarning?: string;
   disabled: boolean;
   onChange: (dueDate: string | null) => void;
 }
@@ -277,7 +289,15 @@ interface DueDateProps {
  * calendar icon. Either opens the browser's date picker, and a pick is saved
  * straight away.
  */
-function SubtaskDueDate({ name, dueDate, completed, today, disabled, onChange }: DueDateProps) {
+function SubtaskDueDate({
+  name,
+  dueDate,
+  completed,
+  today,
+  lateWarning,
+  disabled,
+  onChange,
+}: DueDateProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   function openPicker() {
@@ -297,7 +317,7 @@ function SubtaskDueDate({ name, dueDate, completed, today, disabled, onChange }:
         type="button"
         className={
           dueDate
-            ? "cursor-pointer rounded-field px-1 hover:bg-base-300"
+            ? "flex cursor-pointer items-center gap-1 rounded-field px-1 hover:bg-base-300"
             : `btn btn-ghost btn-xs btn-square text-base-content/50 ${REVEAL_ON_ROW}`
         }
         aria-label={dueDate ? undefined : `Set due date of ${name}`}
@@ -307,11 +327,13 @@ function SubtaskDueDate({ name, dueDate, completed, today, disabled, onChange }:
         {dueDate ? (
           <>
             <span className="sr-only">Change due date of {name}: </span>
+            {lateWarning && <LateSubtaskWarning label={lateWarning} />}
             <DueDateText
               dueDate={dueDate}
               today={today}
               completed={completed}
               highlightDueToday
+              isFlagged={!!lateWarning}
             />
           </>
         ) : (

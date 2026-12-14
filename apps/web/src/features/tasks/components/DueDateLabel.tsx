@@ -1,4 +1,4 @@
-import { fromDateKey, getDueDate } from "../model/taskPlan";
+import { formatDueDate, getDueDate } from "../model/taskPlan";
 import type { TaskViewModel } from "../model/taskTypes";
 
 interface Props {
@@ -6,19 +6,6 @@ interface Props {
   today: string;
   /** Also show a task that is due today in red */
   highlightDueToday?: boolean;
-}
-
-function formatDueDate(dueDate: string, today: string) {
-  const isThisYear = dueDate.slice(0, 4) === today.slice(0, 4);
-
-  return fromDateKey(dueDate)
-    .toLocaleDateString("en-AU", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: isThisYear ? undefined : "numeric",
-    })
-    .replace(",", "");
 }
 
 export default function DueDateLabel({ task, today, highlightDueToday }: Props) {
@@ -42,6 +29,8 @@ interface DueDateTextProps {
   completed: boolean;
   /** Also show a date of today in red */
   highlightDueToday?: boolean;
+  /** Show the date in red, as it needs attention for another reason */
+  isFlagged?: boolean;
 }
 
 /** How a due date reads, for a task or a subtask alike. */
@@ -50,6 +39,7 @@ export function DueDateText({
   today,
   completed,
   highlightDueToday,
+  isFlagged,
 }: DueDateTextProps) {
   const isOverdue = !completed && dueDate < today;
 
@@ -61,7 +51,8 @@ export function DueDateText({
     );
   }
 
-  const isHighlighted = highlightDueToday && !completed && dueDate === today;
+  const isHighlighted =
+    isFlagged || (highlightDueToday && !completed && dueDate === today);
 
   return (
     <span
