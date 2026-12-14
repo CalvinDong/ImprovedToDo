@@ -95,9 +95,10 @@ export default function SubtaskList({ list, task, today, disabled }: Props) {
         </ul>
       </DragDropProvider>
 
-      {/* Plain like the notes field rather than a boxed input, and in line
-          with the rest of the panel. */}
-      <label className="flex cursor-text items-start gap-1.5 py-1.5">
+      {/* Plain like the notes field rather than a boxed input. The "+" and the
+          text line up with the subtasks' checkboxes and titles, after the space
+          their drag handles take. */}
+      <label className="flex cursor-text items-start gap-3 py-1.5 pl-8">
         <span
           className="flex size-5 shrink-0 items-center justify-center text-base-content/40"
           aria-hidden="true"
@@ -183,11 +184,15 @@ function SubtaskRow({ subtask, index, today, onUpdate, onDelete }: RowProps) {
     <li
       ref={setRow}
       data-shadow={isDragging || undefined}
-      className="group flex items-start gap-1.5 rounded-field px-1 py-1.5 hover:bg-base-200 focus-within:bg-base-200"
+      // Reaches into the panel's margin, like the plan options, so that the
+      // drag handle lines up with the task's checkbox and the delete button
+      // with the panel's close button.
+      className="group -mx-3 flex items-start gap-1.5 rounded-field px-3 py-1.5 hover:bg-base-200 focus-within:bg-base-200"
     >
       {/* Each control sits in a box one line of text tall, so that it lines up
           with the first line of a wrapped title. */}
-      <div className="flex h-5 shrink-0 items-center">
+      {/* As wide as the task's own checkbox, so that it sits in the same column. */}
+      <div className="mr-0.5 flex h-5 w-6 shrink-0 items-center justify-center">
         <button
           ref={handleRef}
           type="button"
@@ -198,7 +203,7 @@ function SubtaskRow({ subtask, index, today, onUpdate, onDelete }: RowProps) {
           ⋮⋮
         </button>
       </div>
-      <div className="flex h-5 shrink-0 items-center">
+      <div className="mr-1.5 flex h-5 shrink-0 items-center">
         <Checkbox
           size="sm"
           label={`Complete ${name}`}

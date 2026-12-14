@@ -95,6 +95,53 @@ describe("progress on task cards", () => {
   });
 });
 
+describe("finishing every subtask", () => {
+  /** Whether this progress bar shows everything as done: green, with a tick. */
+  function looksAllDone(progress: HTMLElement) {
+    const isGreen = progress.classList.contains("progress-success");
+    const hasTick = progress.parentElement!.querySelector("[data-all-done-tick]") !== null;
+    expect(isGreen).toBe(hasTick);
+    return isGreen && hasTick;
+  }
+  const panelProgress = () => subtaskSection().getByRole("progressbar");
+
+  it("turns the card's bar green with a tick", async () => {
+    seedTask("Plan trip", { "Book flights": true, Pack: true });
+    await openPage("/all-tasks");
+    await screen.findByText("Plan trip");
+
+    expect(looksAllDone(cardProgress("Plan trip")!)).toBe(true);
+    expect(cardProgress("Plan trip")!.classList.contains("progress-primary")).toBe(false);
+  });
+
+  it("keeps the usual bar, without a tick, while any subtask is open", async () => {
+    seedTask("Plan trip", { "Book flights": true, Pack: false });
+    seedTask("Water plants", { Fetch: false });
+    await openPage("/all-tasks");
+    await screen.findByText("Plan trip");
+
+    for (const title of ["Plan trip", "Water plants"]) {
+      expect(looksAllDone(cardProgress(title)!)).toBe(false);
+      expect(cardProgress(title)!.classList.contains("progress-primary")).toBe(true);
+    }
+  });
+
+  it("switches on the card and in the panel as the last subtask is ticked and unticked", async () => {
+    seedTask("Plan trip", { "Book flights": true, Pack: false });
+    await openPage("/all-tasks");
+    await openTask("Plan trip");
+    expect(looksAllDone(panelProgress())).toBe(false);
+
+    await user.click(subtaskCheckbox("Pack"));
+    await waitFor(() => expect(looksAllDone(cardProgress("Plan trip")!)).toBe(true));
+    expect(looksAllDone(panelProgress())).toBe(true);
+
+    await user.click(subtaskCheckbox("Book flights"));
+    await waitFor(() => expect(looksAllDone(cardProgress("Plan trip")!)).toBe(false));
+    expect(looksAllDone(panelProgress())).toBe(false);
+  });
+});
+
 describe("subtasks in the side panel", () => {
   it("lists a task's subtasks in order", async () => {
     const task = seedTask("Plan trip");

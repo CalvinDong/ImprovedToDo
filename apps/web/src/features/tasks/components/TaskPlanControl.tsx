@@ -28,6 +28,8 @@ const options: { value: TaskPlan; label: string; iconPath: string }[] = [
   },
 ];
 
+// The icons sit in the task panel's column of checkboxes and icons, and the
+// labels in its column of text. The highlight reaches into the panel's margin.
 export default function TaskPlanControl({ plan, disabled, onChange }: Props) {
   return (
     <div className="flex flex-col gap-1" role="group" aria-label="Plan task for">
@@ -35,7 +37,7 @@ export default function TaskPlanControl({ plan, disabled, onChange }: Props) {
         <button
           key={value}
           type="button"
-          className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors
+          className={`-mx-3 flex items-center gap-4 rounded-md px-3 py-2 text-left text-sm transition-colors
                       enabled:cursor-pointer disabled:opacity-50
                       focus-visible:outline-2 focus-visible:outline-primary ${
                         plan === value
@@ -48,17 +50,19 @@ export default function TaskPlanControl({ plan, disabled, onChange }: Props) {
             if (value !== plan) onChange(value);
           }}
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={1.5}
-            stroke="currentColor"
-            className="size-5 shrink-0"
-            aria-hidden="true"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d={iconPath} />
-          </svg>
+          <span className="flex w-6 shrink-0 justify-center">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth={1.5}
+              stroke="currentColor"
+              className="size-5"
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d={iconPath} />
+            </svg>
+          </span>
           {label}
         </button>
       ))}
