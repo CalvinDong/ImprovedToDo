@@ -5,15 +5,17 @@ import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation.ts"
 import { useAddTask } from "../../hooks/useAddTask.ts";
 import { useReorderTaskMutation } from "../../hooks/useReorderTaskMutation.ts";
 import { useToday } from "../../hooks/useToday.ts";
+import { findScrollParent, useScrollEdges } from "../../hooks/useScrollEdges.ts";
 import { DEFAULT_SORT, sortTasks } from "../../model/taskSort.ts";
 
 import TaskCard from "./TaskCard.tsx";
 import AddTaskInput from "../../components/AddTaskInput.tsx";
 import SortableTaskList from "../../components/SortableTaskList.tsx";
 import TaskSortDropdown from "../../components/TaskSortDropdown.tsx";
+import ScrollFade from "../../components/ScrollFade.tsx";
 
 import type { AppShellOutletContext } from "../../model/taskTypes.ts";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 
 
@@ -26,6 +28,10 @@ const TaskList = ({ list }: Props) => {
     const { setSelectedTaskId, selectedTaskId, setSelectedTaskPanelKey, selectedTaskPanelKey } = useOutletContext<AppShellOutletContext>();
     const [sort, setSort] = useState(DEFAULT_SORT);
     const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+    // The page scrolls in whatever area holds it, so the header looks for it.
+    const [header, setHeader] = useState<HTMLDivElement | null>(null);
+    const scroller = useMemo(() => (header ? findScrollParent(header) : null), [header]);
+    const { isMoreAbove } = useScrollEdges(scroller);
 
     const today = useToday();
     const completeTaskMutation = useCompleteTaskMutation(list);
@@ -84,13 +90,20 @@ const TaskList = ({ list }: Props) => {
                         }*/
                     }}
                 >
-                    <div className="flex items-center justify-between sticky top-0 z-50 bg-base-300">
+                    {/* Covers the page's padding, so the title stays put once it sticks
+                        and tasks don't show beside it. */}
+                    <div
+                        ref={setHeader}
+                        className="sticky top-0 z-50 -mx-6 -mt-6 flex items-center justify-between bg-base-300 px-6 pt-6"
+                    >
                         <h1 className="text-4xl font-bold">All Tasks</h1>
                         <TaskSortDropdown
                             label="All Tasks"
                             sort={sort}
                             onSortChange={setSort}
                         />
+                        {/* Tasks blur and fade as they scroll up under the header. */}
+                        <ScrollFade edge="top" visible={isMoreAbove} background="base-300" />
                     </div>
 
                     {isQuickAddOpen ? (

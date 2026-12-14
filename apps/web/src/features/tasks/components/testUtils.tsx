@@ -213,6 +213,14 @@ export class FakeTaskServer {
       return Response.json(task, { status: 201 });
     }
 
+    const deletedTask = this.tasks.find(
+      ({ id }) => request === `DELETE https://api.test/tasks/${id}`
+    );
+    if (deletedTask) {
+      this.tasks = this.tasks.filter((task) => task !== deletedTask);
+      return new Response(null, { status: 204 });
+    }
+
     const task = this.tasks.find(
       ({ id }) => request === `PATCH https://api.test/tasks/${id}`
     );

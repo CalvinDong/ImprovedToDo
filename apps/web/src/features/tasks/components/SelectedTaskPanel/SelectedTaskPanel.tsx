@@ -10,6 +10,7 @@ import { usePlanTask } from "../../hooks/usePlanTask.ts";
 import { useToday } from "../../hooks/useToday.ts";
 import { getDueDate, getTaskPlan } from "../../model/taskPlan.ts";
 import { useAutoResizeTextarea } from "../../hooks/useAutoResizeTextArea.ts";
+import { useScrollEdges } from "../../hooks/useScrollEdges.ts";
 
 import type { UpdateTaskRequest } from "@todo/contracts";
 
@@ -18,6 +19,7 @@ import TaskPlanControl from "../../components/TaskPlanControl.tsx";
 import DueDateLabel from "../../components/DueDateLabel.tsx";
 import DueDatePicker from "../../components/DueDatePicker.tsx";
 import SubtaskList from "../../components/SubtaskList.tsx";
+import ScrollFade from "../../components/ScrollFade.tsx";
 
 interface Props {
   selectedTaskId: string;
@@ -39,6 +41,9 @@ export default function SelectedTaskPanel({
     const { data: tasks = [] } = useQuery(tasksQueryOptions(list));
 
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
+
+    const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+    const { isMoreBelow } = useScrollEdges(scroller);
 
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
@@ -149,7 +154,16 @@ export default function SelectedTaskPanel({
     }   
 
     return (
-        <div className="flex flex-col justify-between h-full p-4">
+        // The panel scrolls on its own, so that it knows when there is more below.
+        <div
+            ref={setScroller}
+            role="region"
+            aria-label="Task details"
+            className="h-full overflow-y-auto"
+        >
+        {/* At least the panel's height, so the footer sits at the bottom of a short
+            task, and taller when the notes are long. */}
+        <div className="flex flex-col justify-between min-h-full p-4">
             <div>
                 <div className="mb-4 flex justify-between min-w-0">
                     <motion.div 
@@ -321,28 +335,50 @@ export default function SelectedTaskPanel({
                 </motion.div>
             </div>
 
-            
-            <div className="flex justify-between items-center">
-                <div>
-                    <p className="text-xs text-base-content/50">Created: {convertDate(selectedTask.createdAtUtc)}</p>
-                    <p className="text-xs text-base-content/50">Last Edited: {convertDate(selectedTask.updatedAtUtc)}</p>
-                </div>
-                <div>
-                    <button className="btn btn-sm btn-neutral-content" 
-                        onClick={() =>{ 
-                            const taskId = selectedTask.id
-                            flushSync(() => {
-                                onClose();
-                            });
-                            deleteTaskMutation.mutate(taskId);
-                        }}
-                        >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-4">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+
+            {/* Stays at the bottom of the panel while there is more above it to
+                scroll to, and settles after the notes once scrolled to the end. */}
+            <div className="sticky bottom-0 -mx-4 -mb-4 bg-base-200 px-4 pt-2 pb-4">
+                {/* The notes fade and blur into the footer while they carry on below it. */}
+                <ScrollFade edge="bottom" visible={isMoreBelow} background="base-200" />
+                {isMoreBelow && (
+                    <button
+                        type="button"
+                        className="btn btn-xs absolute bottom-full left-1/2 mb-2 -translate-x-1/2 gap-1 rounded-full border-base-300 bg-base-300 shadow-sm"
+                        aria-label="Scroll to the end of the task"
+                        onClick={() =>
+                            scroller?.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" })
+                        }
+                    >
+                        More
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="size-3" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
                         </svg>
                     </button>
+                )}
+                <div className="flex justify-between items-center">
+                    <div>
+                        <p className="text-xs text-base-content/50">Created: {convertDate(selectedTask.createdAtUtc)}</p>
+                        <p className="text-xs text-base-content/50">Last Edited: {convertDate(selectedTask.updatedAtUtc)}</p>
+                    </div>
+                    <div>
+                        <button className="btn btn-sm btn-neutral-content" 
+                            onClick={() =>{ 
+                                const taskId = selectedTask.id
+                                flushSync(() => {
+                                    onClose();
+                                });
+                                deleteTaskMutation.mutate(taskId);
+                            }}
+                            >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="size-4">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
+        </div>
         </div>
     );
 }

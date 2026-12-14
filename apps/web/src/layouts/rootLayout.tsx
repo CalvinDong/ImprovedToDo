@@ -76,7 +76,9 @@ export default function AppShellLayout() {
     <motion.div
       layout
       transition={{ type: "spring", stiffness: 320, damping: 32 }}
-      className="grid h-screen overflow-hidden bg-base-200"
+      // The one row is the screen's height, so each column scrolls on its own
+      // rather than a tall one stretching them all.
+      className="grid h-screen grid-rows-[minmax(0,1fr)] overflow-hidden bg-base-200"
       style={{ gridTemplateColumns: templateColumns }}
     >
       {/* LEFT PANEL */}
@@ -123,7 +125,8 @@ export default function AppShellLayout() {
       {/* RIGHT PANEL */}
       <motion.aside
         layout
-        className="relative min-w-0 overflow-visible border-l border-base-300 bg-base-200 p-3"
+        // The task panel scrolls itself, to keep its footer in reach.
+        className="relative min-w-0 overflow-hidden border-l border-base-300 bg-base-200 p-3"
         transition={{ duration: 0.25 }}
       >
        
