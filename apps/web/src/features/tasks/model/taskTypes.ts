@@ -5,6 +5,8 @@ export type TaskViewModel = TaskDto & {
     clientId?: string;
 };
 
+export type TaskPlan = "today" | "week" | "none";
+
 export type UpdateTaskMutationInput = {
   taskId: string;
   data: UpdateTaskRequest;

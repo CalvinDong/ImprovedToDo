@@ -11,7 +11,17 @@ export interface SubTaskDto {
   order: number
 }
 
-export interface TaskDto {
+/** Calendar dates ("YYYY-MM-DD") in the user's own time zone. */
+export interface TaskPlanDates {
+  /** Monday of the planned week */
+  plannedWeekStart?: string | null
+  /** Null when planned for the week but no specific day */
+  plannedDate?: string | null
+}
+
+export interface TaskDto extends TaskPlanDates {
+  /** A due date the user chose ("YYYY-MM-DD"); when null, the plan implies one */
+  dueDate?: string | null
   id: string
   title: string
   description?: string | null
@@ -25,18 +35,21 @@ export interface TaskDto {
   updatedAtUtc: string
 }
 
-export interface CreateTaskRequest {
+export interface CreateTaskRequest extends TaskPlanDates {
+  dueDate?: string | null
   title: string
   description?: string | null
   listId?: string
   lexoRank: string
 }
 
-export interface UpdateTaskRequest {
+export interface UpdateTaskRequest extends TaskPlanDates {
   title?: string
   description?: string | null
   dueDateSet?: boolean
-  dueDate?: Date
+  dueDate?: string | null
+  /** Must be true for the plan dates to be applied */
+  planSet?: boolean
   completed?: boolean
   todoListId?: string
 }

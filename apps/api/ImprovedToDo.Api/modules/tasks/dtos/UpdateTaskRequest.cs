@@ -9,7 +9,12 @@ public sealed class UpdateTaskRequest
 
     // lets you distinguish "not provided" vs "set to null"
     public bool DueDateSet { get; set; }
-    public DateTimeOffset? DueDate { get; set; }
+    public DateOnly? DueDate { get; set; }
+
+    // The two plan dates are always replaced together
+    public bool PlanSet { get; set; }
+    public DateOnly? PlannedWeekStart { get; set; }
+    public DateOnly? PlannedDate { get; set; }
 
     public bool? Completed { get; set; }
     public Guid? TodoListId { get; set; }
@@ -23,5 +28,11 @@ public class UpdateTaskValidator : AbstractValidator<UpdateTaskRequest>
             .MaximumLength(200);
         RuleFor(x => x.Description)
             .MaximumLength(2000);
+        RuleFor(x => x.PlannedWeekStart)
+            .Must(TaskPlanRules.IsWeekStart)
+            .WithMessage("Planned week must start on a Monday.");
+        RuleFor(x => x.PlannedDate)
+            .Must((request, date) => TaskPlanRules.IsWithinWeek(date, request.PlannedWeekStart))
+            .WithMessage("Planned date must fall within the planned week.");
     }
 }

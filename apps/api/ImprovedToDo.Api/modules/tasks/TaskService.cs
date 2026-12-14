@@ -33,6 +33,8 @@ public class TaskService : ITaskService
             LexoRank = request.LexoRank,
             Completed = false,
             DueDate = request.DueDate,
+            PlannedWeekStart = request.PlannedWeekStart,
+            PlannedDate = request.PlannedDate,
             CreatedAt = DateTimeOffset.UtcNow,
             UserId = userId
         };
@@ -103,6 +105,12 @@ public class TaskService : ITaskService
 
         if (request.DueDateSet)
             task.DueDate = request.DueDate;
+
+        if (request.PlanSet)
+        {
+            task.PlannedWeekStart = request.PlannedWeekStart;
+            task.PlannedDate = request.PlannedDate;
+        }
 
         if (request.Completed.HasValue)
             task.Completed = request.Completed.Value;

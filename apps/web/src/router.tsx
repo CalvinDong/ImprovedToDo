@@ -1,7 +1,8 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import AuthRoute from "./features/auth/authRoute";
 import RootLayout from "./layouts/rootLayout";
-import HomePage from "./pages/homePage";
+import AllTasksPage from "./pages/allTasksPage";
+import WeekPage from "./pages/weekPage";
 import LogoutPage from "./pages/logoutPage";
 import LoginPage from "./pages/loginPage";
 import AuthCallbackPage from "./features/auth/authCallbackPage";
@@ -24,12 +25,21 @@ export const router = createBrowserRouter([
     path: "/",
     element: <RootLayout />,
     children: [
-      { path: "home", element: <HomePage />},
       { path: "logout-page", element: <LogoutPage /> },
+    ],
+  },
+  {
+    // AuthRoute wraps the layout, not the pages, so that the pages can read
+    // RootLayout's outlet context.
+    path: "/",
+    element: <AuthRoute />,
+    children: [
       {
-        element: <AuthRoute />,
+        element: <RootLayout />,
         children: [
-          { path: "home", element: <HomePage /> },
+          { path: "home", element: <Navigate to="/the-week" replace /> },
+          { path: "the-week", element: <WeekPage /> },
+          { path: "all-tasks", element: <AllTasksPage /> },
           //{ path: "app/tasks", element: <TasksPage /> },
         ],
       },

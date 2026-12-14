@@ -8,7 +8,9 @@ public sealed class TaskResponse
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public bool Completed { get; set; }
-    public DateTimeOffset? DueDate { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public DateOnly? PlannedWeekStart { get; set; }
+    public DateOnly? PlannedDate { get; set; }
     public Guid? TodoListId { get; set; }
     public string LexoRank { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
@@ -22,6 +24,8 @@ public sealed class TaskResponse
             Description = task.Description,
             Completed = task.Completed,
             DueDate = task.DueDate,
+            PlannedWeekStart = task.PlannedWeekStart,
+            PlannedDate = task.PlannedDate,
             TodoListId = task.TodoListId,
             LexoRank = task.LexoRank,
             CreatedAtUtc = task.CreatedAt,
@@ -37,6 +41,8 @@ public sealed class TaskResponse
             Description = task.Description,
             Completed = task.Completed,
             DueDate = task.DueDate,
+            PlannedWeekStart = task.PlannedWeekStart,
+            PlannedDate = task.PlannedDate,
             TodoListId = task.TodoListId,
             LexoRank = task.LexoRank,
             CreatedAtUtc = task.CreatedAt,

@@ -7,10 +7,13 @@ import { arrayMove } from '@dnd-kit/helpers';
 import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation.ts";
 import { useCreateTaskMutation } from "../../hooks/useCreateTaskMutation.ts";
 import { useReorderTaskMutation } from "../../hooks/useReorderTaskMutation.ts";
+import { useToday } from "../../hooks/useToday.ts";
+import { getDueDate } from "../../model/taskPlan.ts";
 import { LexoRank } from "../../model/lexoRank.ts";
 
 import TaskCard from "./TaskCard.tsx";
 import Checkbox from "../../components/TaskCheckbox.tsx";
+import DueDateLabel from "../../components/DueDateLabel.tsx";
 import SortDropdown from "../../components/TaskSortDropdown.tsx";
 
 import type { CreateTaskMutationInput, TaskViewModel } from "../../model/taskTypes.ts";
@@ -56,6 +59,7 @@ const TaskList = ({ list }: Props) => {
     const defaultState: SortState<string> = { field: "default", direction: "asc"}
     const sortOptions = [
         defaultOption,
+        { value: "due", label: "Due date", supportsDirection: true },
         { value: "created", label: "Created date", supportsDirection: true },
         { value: "edited", label: "Edited date", supportsDirection: true },
         { value: "alphabetical", label: "Alphabetical", supportsDirection: true },
@@ -73,6 +77,7 @@ const TaskList = ({ list }: Props) => {
         }
     }, [isQuickAddOpen]);
 
+    const today = useToday();
     const completeTaskMutation = useCompleteTaskMutation(list);
     const createTaskMutation = useCreateTaskMutation(list);
     const reorderTaskMutation = useReorderTaskMutation(list);
@@ -86,7 +91,7 @@ const TaskList = ({ list }: Props) => {
             title: title,
             description: null,
             listId: "",
-            lexoRank: LexoRank.between(tasks[tasks.length - 1].lexoRank)
+            lexoRank: LexoRank.between(tasks.at(-1)?.lexoRank)
         }
 
         if (openPanel) {
@@ -200,13 +205,16 @@ const TaskList = ({ list }: Props) => {
                             />
                             </div>
 
+                            <div className="flex-1 min-w-0">
                             <p
-                            className={`card-title flex-1 min-w-0 hover:cursor-default whitespace-pre-wrap break-all leading-tight ${
+                            className={`card-title hover:cursor-default whitespace-pre-wrap break-all leading-tight ${
                                 item.completed ? "text-base-content/50 line-through" : ""
                             }`}
                             >
                             {item.title}
                             </p>
+                            <DueDateLabel task={item} today={today} />
+                            </div>
                         </div>
                         {isCustomSort ? <button
                             ref={handleRef}
@@ -246,6 +254,19 @@ const TaskList = ({ list }: Props) => {
         const tasksCopy = [...tasks];
 
         switch(sort.field){
+            case "due":
+                tasksCopy.sort((a, b) => {
+                    const aDue = getDueDate(a, today);
+                    const bDue = getDueDate(b, today);
+                    if (aDue === bDue) return 0;
+                    // Undated tasks go last in both directions
+                    if (!aDue) return 1;
+                    if (!bDue) return -1;
+                    const result = aDue < bDue ? -1 : 1;
+                    return sort.direction === "asc" ? result : -result;
+                });
+                break;
+
             case "created":
                 tasksCopy.sort((a, b) => {
                     const aTime = new Date(a.createdAtUtc).getTime();
@@ -273,7 +294,7 @@ const TaskList = ({ list }: Props) => {
                 break;
         }
         return tasksCopy;
-    }, [tasks, sort])
+    }, [tasks, sort, today])
 
     if (isLoading) {
         return <div>Loading tasks...</div>;
@@ -297,7 +318,7 @@ const TaskList = ({ list }: Props) => {
                     }}
                 >
                     <div className="flex items-center justify-between sticky top-0 z-50 bg-base-300">
-                        <h1 className="text-4xl font-bold">The Day</h1>
+                        <h1 className="text-4xl font-bold">All Tasks</h1>
                         <SortDropdown
                             options={sortOptions}
                             sort={sort}

@@ -192,6 +192,179 @@ public sealed class TaskServiceTests : IAsyncLifetime
         Assert.Equal("Matching completed task", task.Title);
     }
 
+    [Fact]
+    public async Task CreateTask_WithPlan_IsReturnedWithThatPlanWhenListed()
+    {
+        await _service.CreateTask(new CreateTaskRequest
+        {
+            Title = "Planned",
+            LexoRank = "n",
+            PlannedWeekStart = new DateOnly(2026, 12, 14),
+            PlannedDate = new DateOnly(2026, 12, 16)
+        }, "user-1", default);
+        _database.Context.ChangeTracker.Clear();
+
+        var task = Assert.Single(await _service.GetTasks(new GetTasksQuery(), "user-1", default));
+        Assert.Equal(new DateOnly(2026, 12, 14), task.PlannedWeekStart);
+        Assert.Equal(new DateOnly(2026, 12, 16), task.PlannedDate);
+    }
+
+    [Fact]
+    public async Task CreateTask_WithoutPlan_IsUnplanned()
+    {
+        var result = await _service.CreateTask(
+            new CreateTaskRequest { Title = "Someday", LexoRank = "n" }, "user-1", default);
+
+        Assert.Null(result.PlannedWeekStart);
+        Assert.Null(result.PlannedDate);
+    }
+
+    [Fact]
+    public async Task UpdateTask_MovesPlanFromWeekToDayAndBackThenClearsIt()
+    {
+        var task = await SeedTask("user-1", "Task", "n");
+        var monday = new DateOnly(2026, 12, 14);
+        var wednesday = new DateOnly(2026, 12, 16);
+
+        await AssertPlanPersists(task.Id, monday, null);
+        await AssertPlanPersists(task.Id, monday, wednesday);
+        await AssertPlanPersists(task.Id, monday, null);
+        await AssertPlanPersists(task.Id, null, null);
+    }
+
+    [Fact]
+    public async Task UpdateTask_WithoutPlanSet_KeepsExistingPlan()
+    {
+        var task = await SeedTask("user-1", "Original", "n");
+        var monday = new DateOnly(2026, 12, 14);
+        await AssertPlanPersists(task.Id, monday, monday);
+
+        await _service.UpdateTasks(new UpdateTaskRequest { Title = "Renamed" }, task.Id, "user-1", default);
+        _database.Context.ChangeTracker.Clear();
+
+        var stored = await _service.GetTaskById(task.Id, "user-1", default);
+        Assert.Equal("Renamed", stored.Title);
+        Assert.Equal(monday, stored.PlannedWeekStart);
+        Assert.Equal(monday, stored.PlannedDate);
+    }
+
+    [Fact]
+    public async Task UpdateTask_ChangingPlan_KeepsOtherFields()
+    {
+        var task = await SeedTask("user-1", "Keep me", "n", completed: true);
+
+        await AssertPlanPersists(task.Id, new DateOnly(2026, 12, 14), null);
+
+        var stored = await _service.GetTaskById(task.Id, "user-1", default);
+        Assert.Equal("Keep me", stored.Title);
+        Assert.True(stored.Completed);
+    }
+
+    [Fact]
+    public async Task PlanningAnotherUsersTask_ReturnsNotFoundAndLeavesItUnplanned()
+    {
+        var task = await SeedTask("owner", "Private", "n");
+
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.UpdateTasks(
+            new UpdateTaskRequest { PlanSet = true, PlannedWeekStart = new DateOnly(2026, 12, 14) },
+            task.Id, "intruder", default));
+        _database.Context.ChangeTracker.Clear();
+
+        Assert.Null((await _service.GetTaskById(task.Id, "owner", default)).PlannedWeekStart);
+    }
+
+    [Fact]
+    public async Task CreateTask_WithDueDate_IsReturnedWithThatDateWhenListed()
+    {
+        await _service.CreateTask(new CreateTaskRequest
+        {
+            Title = "Pay rent",
+            LexoRank = "n",
+            DueDate = new DateOnly(2026, 12, 31)
+        }, "user-1", default);
+        _database.Context.ChangeTracker.Clear();
+
+        var task = Assert.Single(await _service.GetTasks(new GetTasksQuery(), "user-1", default));
+        Assert.Equal(new DateOnly(2026, 12, 31), task.DueDate);
+    }
+
+    [Fact]
+    public async Task UpdateTask_SetsChangesAndClearsDueDate()
+    {
+        var task = await SeedTask("user-1", "Task", "n");
+
+        await AssertDueDatePersists(task.Id, new DateOnly(2026, 12, 18));
+        await AssertDueDatePersists(task.Id, new DateOnly(2027, 1, 1));
+        await AssertDueDatePersists(task.Id, null);
+    }
+
+    [Fact]
+    public async Task UpdateTask_ChangingTitleOrPlan_KeepsDueDate()
+    {
+        var task = await SeedTask("user-1", "Original", "n");
+        var friday = new DateOnly(2026, 12, 18);
+        await AssertDueDatePersists(task.Id, friday);
+
+        await _service.UpdateTasks(new UpdateTaskRequest { Title = "Renamed" }, task.Id, "user-1", default);
+        await AssertPlanPersists(task.Id, new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 16));
+        await AssertPlanPersists(task.Id, null, null);
+
+        var stored = await _service.GetTaskById(task.Id, "user-1", default);
+        Assert.Equal("Renamed", stored.Title);
+        Assert.Equal(friday, stored.DueDate);
+    }
+
+    [Fact]
+    public async Task UpdateTask_ChangingDueDateOnly_KeepsPlan()
+    {
+        var task = await SeedTask("user-1", "Task", "n");
+        var monday = new DateOnly(2026, 12, 14);
+        await AssertPlanPersists(task.Id, monday, monday);
+
+        await AssertDueDatePersists(task.Id, new DateOnly(2026, 12, 18));
+
+        var stored = await _service.GetTaskById(task.Id, "user-1", default);
+        Assert.Equal(monday, stored.PlannedWeekStart);
+        Assert.Equal(monday, stored.PlannedDate);
+    }
+
+    [Fact]
+    public async Task SettingAnotherUsersDueDate_ReturnsNotFoundAndLeavesItUnchanged()
+    {
+        var task = await SeedTask("owner", "Private", "n");
+
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.UpdateTasks(
+            new UpdateTaskRequest { DueDateSet = true, DueDate = new DateOnly(2026, 12, 18) },
+            task.Id, "intruder", default));
+        _database.Context.ChangeTracker.Clear();
+
+        Assert.Null((await _service.GetTaskById(task.Id, "owner", default)).DueDate);
+    }
+
+    private async Task AssertDueDatePersists(Guid taskId, DateOnly? dueDate)
+    {
+        await _service.UpdateTasks(
+            new UpdateTaskRequest { DueDateSet = true, DueDate = dueDate }, taskId, "user-1", default);
+        _database.Context.ChangeTracker.Clear();
+
+        Assert.Equal(dueDate, (await _service.GetTaskById(taskId, "user-1", default)).DueDate);
+    }
+
+    private async Task AssertPlanPersists(Guid taskId, DateOnly? weekStart, DateOnly? date)
+    {
+        await _service.UpdateTasks(new UpdateTaskRequest
+        {
+            PlanSet = true,
+            PlannedWeekStart = weekStart,
+            PlannedDate = date
+        }, taskId, "user-1", default);
+        _database.Context.ChangeTracker.Clear();
+
+        var stored = await _service.GetTaskById(taskId, "user-1", default);
+        Assert.Equal(weekStart, stored.PlannedWeekStart);
+        Assert.Equal(date, stored.PlannedDate);
+    }
+
     private async Task<TodoItem> SeedTask(
         string userId,
         string title,
