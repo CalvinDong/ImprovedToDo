@@ -10,6 +10,8 @@ public class TodoItem
 
     public string LexoRank { get; set; }
     public bool Completed { get; set; }
+    // Null when not completed, or completed before this was recorded
+    public DateTimeOffset? CompletedAt { get; set; }
 
     // A due date the user chose themselves, as a calendar date in their own time zone.
     // When null, the plan below implies one: the planned day, or the Sunday of the

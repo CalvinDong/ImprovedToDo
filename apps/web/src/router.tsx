@@ -3,6 +3,7 @@ import AuthRoute from "./features/auth/authRoute";
 import RootLayout from "./layouts/rootLayout";
 import AllTasksPage from "./pages/allTasksPage";
 import WeekPage from "./pages/weekPage";
+import SettingsPage from "./pages/settingsPage";
 import LogoutPage from "./pages/logoutPage";
 import LoginPage from "./pages/loginPage";
 import AuthCallbackPage from "./features/auth/authCallbackPage";
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
           { path: "home", element: <Navigate to="/the-week" replace /> },
           { path: "the-week", element: <WeekPage /> },
           { path: "all-tasks", element: <AllTasksPage /> },
+          { path: "settings", element: <SettingsPage /> },
           //{ path: "app/tasks", element: <TasksPage /> },
         ],
       },

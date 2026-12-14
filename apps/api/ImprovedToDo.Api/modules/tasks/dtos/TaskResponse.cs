@@ -8,6 +8,7 @@ public sealed class TaskResponse
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public bool Completed { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
     public DateOnly? DueDate { get; set; }
     public DateOnly? PlannedWeekStart { get; set; }
     public DateOnly? PlannedDate { get; set; }
@@ -24,6 +25,7 @@ public sealed class TaskResponse
             Title = task.Title,
             Description = task.Description,
             Completed = task.Completed,
+            CompletedAtUtc = task.CompletedAt,
             DueDate = task.DueDate,
             PlannedWeekStart = task.Plan == null ? null : task.Plan.WeekStart,
             PlannedDate = task.Plan == null ? null : task.Plan.PlannedDate,
@@ -42,6 +44,7 @@ public sealed class TaskResponse
             Title = task.Title,
             Description = task.Description,
             Completed = task.Completed,
+            CompletedAtUtc = task.CompletedAt,
             DueDate = task.DueDate,
             PlannedWeekStart = task.Plan?.WeekStart,
             PlannedDate = task.Plan?.PlannedDate,

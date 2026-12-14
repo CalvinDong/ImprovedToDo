@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { settingsQueryOptions } from "../../../settings/settingsApi";
 import { tasksQueryOptions } from "../../api/taskQueries";
 import { useAddTask } from "../../hooks/useAddTask";
 import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation";
@@ -12,6 +13,7 @@ import {
   fromDateKey,
   getTaskPlan,
   getWeekStart,
+  isFinishedFromEarlierDay,
   toPlanDates,
 } from "../../model/taskPlan";
 import { getWeekTasks } from "../../model/taskOrder";
@@ -42,12 +44,19 @@ export default function WeekPlan({ list }: Props) {
   const { data: tasks = [], isLoading, isError, error } = useQuery(
     tasksQueryOptions(list)
   );
+  const {
+    data: settings,
+    isPending: isSettingsPending,
+    failureCount: settingsFailureCount,
+  } = useQuery(settingsQueryOptions);
   const addTaskMutation = useAddTask(list);
   const completeTaskMutation = useCompleteTaskMutation(list);
   const planTaskMutation = usePlanTask(list, today);
   const reorderTaskMutation = useReorderTaskMutation(list);
 
-  if (isLoading) {
+  // Waits for the settings, so that tasks don't appear and then vanish. If they
+  // can't be loaded, the tasks are shown as if nothing had been changed.
+  if (isLoading || (isSettingsPending && settingsFailureCount === 0)) {
     return <div>Loading tasks...</div>;
   }
 
@@ -68,6 +77,7 @@ export default function WeekPlan({ list }: Props) {
   }
 
   const weekTasks = getWeekTasks(tasks, weekStart);
+  const keepFinishedTasks = settings?.keepFinishedTasksInWeek ?? true;
 
   const sectionProps = {
     order: "week" as const,
@@ -128,7 +138,11 @@ export default function WeekPlan({ list }: Props) {
         subtitle={`${formatDate(weekStart, dayAndMonth)} – ${formatDate(addDays(weekStart, 6), dayAndMonth)}`}
         emptyText="Nothing else planned for this week."
         addLabel="Add a task for this week"
-        tasks={weekTasks.filter((task) => getTaskPlan(task, today) === "week")}
+        tasks={weekTasks.filter(
+          (task) =>
+            getTaskPlan(task, today) === "week" &&
+            (keepFinishedTasks || !isFinishedFromEarlierDay(task, today))
+        )}
         onAddToToday={(taskId) => planTaskMutation.planTask(taskId, "today")}
         collapse={{ isCollapsed: isWeekCollapsed, onToggle: toggleWeekSection }}
         onAdd={(title, openPanel) =>

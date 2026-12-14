@@ -29,6 +29,8 @@ export interface TaskDto extends TaskPlanDates {
   title: string
   description?: string | null
   completed: boolean
+  /** Null when not completed, or completed before this was recorded */
+  completedAtUtc?: string | null
   listId?: string
   /** Its place among all tasks */
   lexoRank: string

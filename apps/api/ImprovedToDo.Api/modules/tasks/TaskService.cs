@@ -117,7 +117,7 @@ public class TaskService : ITaskService
                 task, request.PlannedWeekStart, request.PlannedDate, request.WeekLexoRank, ct);
 
         if (request.Completed.HasValue)
-            task.Completed = request.Completed.Value;
+            SetCompleted(task, request.Completed.Value);
 
         if (request.TodoListId.HasValue)
         {
@@ -172,7 +172,7 @@ public class TaskService : ITaskService
         if (task is null)
             throw new NotFoundException("Task not found.");
 
-        task.Completed = request.Completed;
+        SetCompleted(task, request.Completed);
         task.UpdatedAt = DateTimeOffset.UtcNow;
 
         try
@@ -273,6 +273,15 @@ public class TaskService : ITaskService
 
     return TaskResponse.FromEntity(task);
 }
+
+    private static void SetCompleted(TodoItem task, bool completed)
+    {
+        // Completing a task again doesn't change when it was first completed.
+        if (task.Completed == completed) return;
+
+        task.Completed = completed;
+        task.CompletedAt = completed ? DateTimeOffset.UtcNow : null;
+    }
 
     private static string? GetRank(TodoItem? task, TaskOrder order) =>
         order == TaskOrder.Week ? task?.Plan?.LexoRank : task?.LexoRank;

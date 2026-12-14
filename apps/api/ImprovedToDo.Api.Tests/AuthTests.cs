@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.Options;
 using OpenIddict.Validation.AspNetCore;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Api.Dtos.Tasks;
@@ -143,6 +145,46 @@ public sealed class AuthTests : IAsyncLifetime
         Assert.Contains("Authenticated user's task", json);
     }
 
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("PATCH")]
+    public async Task SettingsEndpoint_WithoutToken_ReturnsUnauthorized(string method)
+    {
+        await using var app = await CreateRestrictedTasksApp();
+
+        var response = await app.GetTestClient().SendAsync(
+            new HttpRequestMessage(new HttpMethod(method), "/settings/")
+            {
+                Content = method == "PATCH" ? JsonContent.Create(new { }) : null
+            });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public void EveryEndpointOutsideSigningIn_RequiresALogin()
+    {
+        var builder = WebApplication.CreateBuilder();
+        var modules = typeof(IModule).Assembly.GetTypes()
+            .Where(type => type.IsClass && type.IsAssignableTo(typeof(IModule)) && type != typeof(AuthModule))
+            .Select(type => (IModule)Activator.CreateInstance(type)!)
+            .ToList();
+        modules.ForEach(module => module.RegisterModule(builder.Services));
+        builder.Services.AddDbContext<AppDbContext>();
+        var app = builder.Build();
+        modules.ForEach(module => module.MapEndpoints(app));
+
+        var endpoints = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints)
+            .ToList();
+
+        Assert.Contains(endpoints, x => x.DisplayName!.Contains("/tasks"));
+        Assert.Empty(endpoints
+            .Where(x => x.Metadata.GetMetadata<IAuthorizeData>() is null
+                || x.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(x => x.DisplayName));
+    }
+
     private async Task RegisterUser(string email, string password)
     {
         var result = await _authService.RegisterAsync(new RegisterRequest
@@ -173,10 +215,14 @@ public sealed class AuthTests : IAsyncLifetime
         builder.Services.AddSingleton<FluentValidation.IValidator<CreateTaskRequest>, CreateTaskValidator>();
         builder.Services.AddSingleton<FluentValidation.IValidator<UpdateTaskRequest>, UpdateTaskValidator>();
 
+        new SettingsModule().RegisterModule(builder.Services);
+        builder.Services.AddDbContext<AppDbContext>();
+
         var app = builder.Build();
         app.UseAuthentication();
         app.UseAuthorization();
         new TasksModule().MapEndpoints(app);
+        new SettingsModule().MapEndpoints(app);
         await app.StartAsync();
         return app;
     }

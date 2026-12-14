@@ -483,6 +483,9 @@ namespace ImprovedToDo.Api.Migrations
                     b.Property<bool>("Completed")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -585,6 +588,19 @@ namespace ImprovedToDo.Api.Migrations
                     b.HasIndex("TodoItemId");
 
                     b.ToTable("TodoSubItems");
+                });
+
+            modelBuilder.Entity("UserSettings", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("KeepFinishedTasksInWeek")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserSettings");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -739,6 +755,15 @@ namespace ImprovedToDo.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("TodoItem");
+                });
+
+            modelBuilder.Entity("UserSettings", b =>
+                {
+                    b.HasOne("ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("UserSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreApplication", b =>

@@ -37,6 +37,18 @@ export function getTaskPlan(task: TaskPlanDates, today: string): TaskPlan {
   return "none";
 }
 
+/**
+ * Whether a task was planned for a day that is over, and finished before today.
+ * One that is only finished now, after its day, doesn't count until tomorrow.
+ */
+export function isFinishedFromEarlierDay(
+  task: Pick<TaskDto, "completed" | "completedAtUtc" | "plannedDate">,
+  today: string
+): boolean {
+  if (!task.completed || !task.plannedDate || task.plannedDate >= today) return false;
+  return !task.completedAtUtc || toDateKey(new Date(task.completedAtUtc)) < today;
+}
+
 export function toPlanDates(plan: TaskPlan, today: string): Required<TaskPlanDates> {
   return {
     plannedWeekStart: plan === "none" ? null : getWeekStart(today),

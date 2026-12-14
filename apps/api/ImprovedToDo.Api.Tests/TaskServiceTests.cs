@@ -530,6 +530,40 @@ public sealed class TaskServiceTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("complete")]
+    [InlineData("update")]
+    public async Task CompletingATask_RecordsWhen_UntilItIsReopened(string endpoint)
+    {
+        var task = await SeedTask("user-1", "Task", "n");
+        var before = DateTimeOffset.UtcNow;
+
+        await SetCompleted(true);
+        var completedAt = (await _service.GetTaskById(task.Id, "user-1", default)).CompletedAtUtc;
+        Assert.InRange(completedAt!.Value, before, DateTimeOffset.UtcNow);
+
+        // Neither completing it again nor editing it makes it look newly finished.
+        await SetCompleted(true);
+        await _service.UpdateTasks(new UpdateTaskRequest { Title = "Renamed" }, task.Id, "user-1", default);
+        _database.Context.ChangeTracker.Clear();
+        var listed = Assert.Single(await _service.GetTasks(new GetTasksQuery(), "user-1", default));
+        Assert.Equal(completedAt, listed.CompletedAtUtc);
+
+        await SetCompleted(false);
+        Assert.Null((await _service.GetTaskById(task.Id, "user-1", default)).CompletedAtUtc);
+
+        async Task SetCompleted(bool completed)
+        {
+            if (endpoint == "complete")
+                await _service.SetTasksComplete(
+                    new SetTaskCompleteRequest { Completed = completed }, task.Id, "user-1", default);
+            else
+                await _service.UpdateTasks(
+                    new UpdateTaskRequest { Completed = completed }, task.Id, "user-1", default);
+            _database.Context.ChangeTracker.Clear();
+        }
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task DeletingOrUnplanningATask_RemovesOnlyItsOwnPlan(bool delete)

@@ -5,7 +5,10 @@ import { RouterProvider } from "react-router-dom";
 import { vi } from "vitest";
 import type {
   CreateTaskRequest,
+  SettingsDto,
+  SetTaskCompletedRequest,
   TaskDto,
+  UpdateSettingsRequest,
   UpdateTaskPositionRequest,
   UpdateTaskRequest,
 } from "@todo/contracts";
@@ -23,10 +26,12 @@ vi.hoisted(() => {
   };
 });
 
-/** An in-memory stand-in for the tasks API. */
+/** An in-memory stand-in for the API. */
 export class FakeTaskServer {
   tasks: TaskDto[] = [];
   created: CreateTaskRequest[] = [];
+  settings: SettingsDto = { keepFinishedTasksInWeek: true };
+  failSettings = false;
   failCreates = false;
   failUpdates = false;
   private gate = Promise.resolve();
@@ -84,6 +89,15 @@ export class FakeTaskServer {
       return Response.json(this.inOrder());
     }
 
+    if (request.endsWith(" https://api.test/settings")) {
+      if (this.failSettings) return new Response(null, { status: 500 });
+      if (init.method === "PATCH") {
+        const changes = JSON.parse(String(init.body)) as UpdateSettingsRequest;
+        this.settings = { ...this.settings, ...changes };
+      }
+      return Response.json(this.settings);
+    }
+
     if (request === "POST https://api.test/tasks") {
       const body = JSON.parse(String(init.body)) as CreateTaskRequest;
       this.created.push(body);
@@ -119,6 +133,16 @@ export class FakeTaskServer {
       }
       if (body.dueDateSet) task.dueDate = body.dueDate;
       return Response.json(task);
+    }
+
+    const completedTask = this.tasks.find(
+      ({ id }) => request === `PATCH https://api.test/tasks/${id}/complete`
+    );
+    if (completedTask) {
+      const { completed } = JSON.parse(String(init.body)) as SetTaskCompletedRequest;
+      completedTask.completed = completed;
+      completedTask.completedAtUtc = completed ? new Date().toISOString() : null;
+      return Response.json(completedTask);
     }
 
     const movedTask = this.tasks.find(

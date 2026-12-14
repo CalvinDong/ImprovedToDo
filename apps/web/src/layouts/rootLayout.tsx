@@ -85,6 +85,7 @@ export default function AppShellLayout() {
               <Link to="/the-week" className="my-1.5">The Week</Link>
               <Link to="/all-tasks" className="my-1.5">All Tasks</Link>
               <Link to="/profile" className="my-1.5">Profile</Link>
+              <Link to="/settings" className="my-1.5">Settings</Link>
               <button className="btn btn-primary" onClick={logout}>
                 Logout
               </button>
