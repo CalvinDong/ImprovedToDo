@@ -264,7 +264,7 @@ const TaskList = ({ list }: Props) => {
         <AnimatePresence mode="popLayout">
             <div className="h-full">
                 <div
-                    className="flex flex-col gap-3 mb-3 min-h-full"
+                    className="flex flex-col gap-3 min-h-full"
                     onMouseDown={() => {
                         /*if (e.target === e.currentTarget) {
                         setSelectedTaskId(null);

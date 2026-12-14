@@ -13,7 +13,7 @@ export default function AllTasksPage() {
 
   return (
     <div
-      className="h-full w-full p-6"
+      className="min-h-full w-full p-6"
       onMouseDown={() => {
         closePanel();
       }}
