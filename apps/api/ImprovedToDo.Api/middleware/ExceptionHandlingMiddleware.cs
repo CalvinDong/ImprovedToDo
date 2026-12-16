@@ -47,7 +47,7 @@ public sealed class ExceptionHandlingMiddleware
             Status = statusCode,
             Title = title,
             Type = type,
-            Detail = exception.Message,
+            Detail = DescribeForClient(exception, statusCode),
             Instance = context.Request.Path
         };
 
@@ -62,6 +62,21 @@ public sealed class ExceptionHandlingMiddleware
         var json = JsonSerializer.Serialize(problem);
 
         await context.Response.WriteAsync(json);
+    }
+
+    // Only messages the app wrote for users are sent. Any other could reveal
+    // how it works inside, and is in the log.
+    private static string DescribeForClient(Exception exception, int statusCode)
+    {
+        if (statusCode < StatusCodes.Status500InternalServerError
+            && exception is AppException or ValidationException)
+        {
+            return exception.Message;
+        }
+
+        return statusCode == StatusCodes.Status409Conflict
+            ? "The data was changed by another request. Reload and try again."
+            : "An unexpected error occurred. Please try again.";
     }
 
     private static (int StatusCode, string Title, string Type, IDictionary<string, string[]>? Errors)
