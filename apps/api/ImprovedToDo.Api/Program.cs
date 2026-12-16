@@ -13,6 +13,7 @@ builder.Services
     {
         options.LoginPath = "/login";
         options.LogoutPath = "/logout";
+        options.Events.OnValidatePrincipal = LoginCookieValidation.ValidateAsync;
     });
 
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
@@ -22,6 +23,9 @@ builder.Services.AddRazorPages();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ILoginThrottle, LoginThrottle>();
 builder.Services.AddSingleton<IKnownBrowsers, KnownBrowsers>();
+
+// Ends sessions when the password or email changes.
+builder.Services.AddScoped<ISessionValidator, SessionValidator>();
 
 builder.Services.AddRateLimiter(options =>
 {

@@ -31,6 +31,7 @@ public static class OpenIddictExtensions
              .RequireProofKeyForCodeExchange();
       
       options.AllowRefreshTokenFlow();
+      options.AddEventHandler(CheckSessionOnTokenExchange.Descriptor);
 
       // Set token lifetimes
       options.SetAccessTokenLifetime(TimeSpan.FromMinutes(30)); // Short-lived access tokens
@@ -62,6 +63,7 @@ public static class OpenIddictExtensions
     .AddValidation(options =>
     {
       options.UseLocalServer();
+      options.AddEventHandler(CheckSessionOnApiRequest.Descriptor);
       options.UseAspNetCore();
     });
 

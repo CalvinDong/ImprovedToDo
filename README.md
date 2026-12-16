@@ -166,8 +166,8 @@ WHERE "NormalizedEmail" = 'ADMIN@TEST.COM';
 ```
 
 If it is there, this removes it, its sessions and **all of its tasks and
-lists**. Back up the database first. Access tokens already issued to it can keep
-working for up to 30 minutes.
+lists**. Back up the database first. The API refuses the account's tokens as
+soon as it's gone.
 
 ```sql
 BEGIN;
@@ -229,12 +229,6 @@ them, every browser is forgotten and gets the usual limits.
 *Revisit:* before using slots or containers, by storing the keys in Blob
 Storage or Key Vault.
 
-**Changing a password doesn't end sessions yet.**
-It makes known browsers forgotten, but in testing the refresh token still worked
-and the login cookie still signed in without a password, as neither checks the
-security stamp. Nothing can change a password yet.
-*Revisit:* before adding password change or reset, which must end both.
-
 **One IPv6 connection can try a password on many accounts.**
 Each /64 gets its own 30 attempts, so a /56 gets 7,680 in 15 minutes and a /48
 far more. In testing, 600 of 600 such attempts from 20 /64s got through.
@@ -282,3 +276,32 @@ over and over, which takes about 40 ms of processor time each.
 **Sign-up shows which emails have accounts.**
 It answers "already taken". Sign-in doesn't show it, by message or by timing.
 *Revisit:* when emails are verified, by giving the same answer either way.
+
+## When sessions end
+
+Changing a user's password or email changes their security stamp, as does
+`UserManager.UpdateSecurityStampAsync`, and that ends all of their sessions on
+every device at once. API requests, token exchanges and the login cookie are
+each checked against the stamp. Deleting the user ends them too.
+
+### Known trade-offs
+
+**Each API request reads the user's stamp.**
+That is one more lookup by primary key, so one more trip to the database. It
+was chosen over checking only at each refresh, which would leave a stolen access
+token working for up to 30 minutes after a password reset.
+*Revisit:* if database latency or load shows it, with a cache of a few seconds.
+
+**Changing your own password signs you out as well.**
+*Revisit:* when building password change, which must sign that browser in again.
+
+**A stronger password hash signs out other devices once.**
+When a .NET upgrade strengthens the hash, Identity saves the new one at the
+user's next sign-in and changes the stamp with it.
+*Revisit:* when upgrading .NET, so that it isn't a surprise.
+
+**Identity's built-in stamp validator can't be used here.**
+`SecurityStampValidator`, like `SignInManager.ForgetTwoFactorClientAsync`, signs
+out of a two-factor cookie scheme this app doesn't register, and throws. So
+`LoginCookieValidation.cs` does its job.
+*Revisit:* when adding two-factor sign-in, which registers those schemes.
