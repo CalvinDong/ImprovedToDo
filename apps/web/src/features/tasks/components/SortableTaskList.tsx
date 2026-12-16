@@ -1,4 +1,7 @@
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { listsQueryOptions } from "../../lists/listApi";
+import { listLabel } from "../../lists/model/listTree";
 import { DragDropProvider, type DragEndEvent } from "@dnd-kit/react";
 import { isSortableOperation, useSortable } from "@dnd-kit/react/sortable";
 import type { TaskOrder } from "@todo/contracts";
@@ -30,6 +33,8 @@ interface Props extends CardProps {
   /** Every task with a place in that order, including any that aren't shown */
   allTasks: TaskViewModel[];
   onMove: (move: TaskMove, options: { onError: () => void }) => void;
+  /** Show above each title the list the task is in, for pages showing more than one list */
+  showList?: boolean;
 }
 
 export default function SortableTaskList({
@@ -37,9 +42,12 @@ export default function SortableTaskList({
   order,
   allTasks,
   onMove,
+  showList = false,
   ...cardProps
 }: Props) {
   const [failedMoves, setFailedMoves] = useState(0);
+  // The navigation panel has these loaded already.
+  const { data: lists } = useQuery({ ...listsQueryOptions, enabled: showList });
 
   function handleDragEnd(event: Parameters<DragEndEvent>[0]) {
     if (event.canceled || !isSortableOperation(event.operation)) return;
@@ -64,6 +72,7 @@ export default function SortableTaskList({
           key={task.id}
           task={task}
           index={index}
+          listName={showList && lists ? listLabel(lists, task.todoListId) : null}
           {...cardProps}
         />
       ))}
@@ -74,11 +83,14 @@ export default function SortableTaskList({
 interface SortableTaskProps extends CardProps {
   task: TaskViewModel;
   index: number;
+  /** Where the task's list is, "Folder / List"; null to show none */
+  listName: string | null;
 }
 
 function SortableTask({
   task,
   index,
+  listName,
   today,
   isSortable = true,
   onOpen,
@@ -142,6 +154,36 @@ function SortableTask({
                 <TaskProgress task={task} />
                 {lateSubtasks.length > 0 && (
                   <LateSubtaskWarning label={lateSubtasksLabel(lateSubtasks.length)} />
+                )}
+                {/* Last, after what needs attention: the date, progress and warnings.
+                    A pill, so it reads as where the task lives, not another detail.
+                    It takes on the card's highlight when the card is hovered. */}
+                {listName && (
+                  <span
+                    className="flex items-center gap-1 rounded-full bg-base-300 py-px pr-2 pl-1.5 text-xs
+                               text-base-content/60 transition-colors group-hover:bg-primary/15
+                               group-hover:text-primary"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      strokeWidth={1.5}
+                      stroke="currentColor"
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"
+                      />
+                    </svg>
+                    <span className="min-w-0 wrap-break-word">
+                      <span className="sr-only">List: </span>
+                      {listName}
+                    </span>
+                  </span>
                 )}
               </div>
             </div>

@@ -20,6 +20,10 @@ public sealed class UpdateTaskRequest
     public string? WeekLexoRank { get; set; }
 
     public bool? Completed { get; set; }
+
+    // Must be true for the list to change; a null TodoListId then takes the task
+    // out of its list.
+    public bool TodoListIdSet { get; set; }
     public Guid? TodoListId { get; set; }
 }
 

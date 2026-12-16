@@ -34,7 +34,8 @@ export interface TaskDto extends TaskPlanDates {
   completed: boolean
   /** Null when not completed, or completed before this was recorded */
   completedAtUtc?: string | null
-  listId?: string
+  /** The list it is in; null when it is in none */
+  todoListId?: string | null
   /** Its place among all tasks */
   lexoRank: string
   /** Its place among the tasks planned for the same week; null when unplanned */
@@ -51,7 +52,8 @@ export interface CreateTaskRequest extends TaskPlanDates {
   dueDate?: string | null
   title: string
   description?: string | null
-  listId?: string
+  /** The list to add it to; left out for none */
+  todoListId?: string | null
   lexoRank: string
   /** When left out, a planned task goes last in its week */
   weekLexoRank?: string
@@ -67,7 +69,9 @@ export interface UpdateTaskRequest extends TaskPlanDates {
   /** When left out, the task keeps its place, or goes last if it is new to the week */
   weekLexoRank?: string
   completed?: boolean
-  todoListId?: string
+  /** Must be true for todoListId to be applied; null then takes it out of its list */
+  todoListIdSet?: boolean
+  todoListId?: string | null
 }
 
 export interface UpdateTaskPositionRequest {

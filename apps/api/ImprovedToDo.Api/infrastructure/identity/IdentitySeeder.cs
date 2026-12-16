@@ -15,7 +15,8 @@ public static class IdentitySeeder
             {
                 UserName = email,
                 Email = email,
-                EmailConfirmed = true
+                EmailConfirmed = true,
+                CreatedAt = DateTimeOffset.UtcNow
             };
 
             await userManager.CreateAsync(user, "Admin123!");

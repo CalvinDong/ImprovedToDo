@@ -11,4 +11,11 @@ public class UserSettings
     // Whether completing a task also completes those of its subtasks that aren't
     // done yet.
     public bool CompleteSubtasksWithTask { get; set; } = false;
+
+    // Whether a folder goes away once the last list in it is moved out or deleted.
+    public bool RemoveEmptyFolders { get; set; } = true;
+
+    // Whether deleting a folder also deletes its lists and their tasks, rather
+    // than moving the lists out of it.
+    public bool DeleteListsWithFolder { get; set; } = false;
 }

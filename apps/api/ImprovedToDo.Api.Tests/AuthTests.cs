@@ -74,6 +74,23 @@ public sealed class AuthTests : IAsyncLifetime
         Assert.Equal("New User", stored.DisplayName);
     }
 
+    [Fact]
+    public async Task Register_RecordsWhenTheAccountWasMade()
+    {
+        var before = DateTimeOffset.UtcNow;
+
+        await _authService.RegisterAsync(new RegisterRequest
+        {
+            Email = "dated@example.com",
+            Password = "Strong!1Password"
+        });
+
+        var stored = await _services.GetRequiredService<UserManager<ApplicationUser>>()
+            .FindByEmailAsync("dated@example.com");
+        Assert.NotNull(stored!.CreatedAt);
+        Assert.InRange(stored.CreatedAt!.Value, before, DateTimeOffset.UtcNow);
+    }
+
     [Theory]
     [InlineData("invalid user@example.com", "Strong!1Password")]
     [InlineData("weak@example.com", "weak")]

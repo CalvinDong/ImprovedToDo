@@ -8,8 +8,11 @@ import { addDays } from "../model/taskPlan";
 import type { AppShellOutletContext } from "../model/taskTypes";
 import { useCreateTaskMutation } from "./useCreateTaskMutation";
 
-/** Adds tasks to the end of the list and of their week, optionally opening them in the side panel. */
-export function useAddTask(list: string) {
+/**
+ * Adds tasks to the end of the list and of their week, optionally opening them in the side panel.
+ * @param todoListId The user's own list to add them to; none when left out
+ */
+export function useAddTask(list: string, todoListId?: string) {
   const queryClient = useQueryClient();
   const { setSelectedTaskId, setSelectedTaskPanelKey } =
     useOutletContext<AppShellOutletContext>();
@@ -40,7 +43,7 @@ export function useAddTask(list: string) {
       clientId,
       title,
       description: null,
-      listId: "",
+      todoListId: todoListId ?? null,
       lexoRank: LexoRank.between(tasks.at(-1)?.lexoRank),
       ...(weekStart && {
         weekLexoRank: getRankAtEndOfWeek(tasks, weekStart),

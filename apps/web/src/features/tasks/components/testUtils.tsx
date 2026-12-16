@@ -4,12 +4,23 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { RouterProvider } from "react-router-dom";
 import { vi } from "vitest";
 import type {
+  CreateFolderRequest,
+  CreateListRequest,
   CreateSubtaskRequest,
   CreateTaskRequest,
   SettingsDto,
   SetTaskCompletedRequest,
   TaskDto,
+  ListFolderDto,
+  ProfileDto,
+  UpdateProfileRequest,
+  ListsDto,
+  TodoListDto,
   SubTaskDto,
+  UpdateFolderPositionRequest,
+  UpdateFolderRequest,
+  UpdateListPositionRequest,
+  UpdateListRequest,
   UpdateSettingsRequest,
   UpdateSubtaskPositionRequest,
   UpdateSubtaskRequest,
@@ -33,15 +44,26 @@ vi.hoisted(() => {
 /** An in-memory stand-in for the API. */
 export class FakeTaskServer {
   tasks: TaskDto[] = [];
+  lists: TodoListDto[] = [];
+  folders: ListFolderDto[] = [];
+  profile: ProfileDto = {
+    displayName: "Ann Example",
+    email: "ann@example.com",
+    createdAtUtc: "2026-12-01T09:30:00Z",
+  };
+  failProfile = false;
   created: CreateTaskRequest[] = [];
   settings: SettingsDto = {
     keepFinishedTasksInWeek: true,
     completeSubtasksWithTask: false,
+    removeEmptyFolders: true,
+    deleteListsWithFolder: false,
   };
   failSettings = false;
   failCreates = false;
   failUpdates = false;
   failSubtasks = false;
+  failLists = false;
   /** Fails loading the tasks, as when the connection drops */
   failLoads = false;
   private subtaskCount = 0;
@@ -92,6 +114,192 @@ export class FakeTaskServer {
     this.placeInWeek(task, fields.weekLexoRank ?? undefined);
     this.tasks.push(task);
     return task;
+  }
+
+  /** Adds a list that was saved before the page was opened, last at the top level or in a folder. */
+  seedList(name: string, folderId: string | null = null) {
+    const list: TodoListDto = {
+      id: `list-${++this.listCount}`,
+      name,
+      folderId,
+      lexoRank: LexoRank.between(this.lastRankIn(folderId)),
+    };
+    this.lists.push(list);
+    return list;
+  }
+
+  /** Adds a folder holding the given lists, in that order, last at the top level. */
+  seedFolder(name: string, listIds: string[] = []) {
+    const folder: ListFolderDto = {
+      id: `folder-${++this.folderCount}`,
+      name,
+      lexoRank: LexoRank.between(this.lastRankIn(null)),
+    };
+    this.folders.push(folder);
+    let rank: string | undefined;
+    for (const id of listIds) {
+      const list = this.lists.find((l) => l.id === id)!;
+      rank = LexoRank.between(rank);
+      Object.assign(list, { folderId: folder.id, lexoRank: rank });
+    }
+    return folder;
+  }
+
+  /** The panel as text, as the API orders it: "A, Folder[B, C], D". */
+  describeLists() {
+    const byRank = <T extends { lexoRank: string }>(a: T, b: T) =>
+      a.lexoRank < b.lexoRank ? -1 : a.lexoRank > b.lexoRank ? 1 : 0;
+    const inFolder = (id: string) =>
+      this.lists.filter((l) => l.folderId === id).sort(byRank).map((l) => l.name).join(", ");
+    return [
+      ...this.folders.map((f) => ({ lexoRank: f.lexoRank, text: `${f.name}[${inFolder(f.id)}]` })),
+      ...this.lists.filter((l) => !l.folderId).map((l) => ({ lexoRank: l.lexoRank, text: l.name })),
+    ]
+      .sort(byRank)
+      .map((item) => item.text)
+      .join(", ");
+  }
+
+  private listCount = 0;
+  private folderCount = 0;
+
+  /** The items in a folder, or at the top level when null, with their ranks. */
+  private itemsIn(folderId: string | null) {
+    const lists = this.lists.filter((l) => (l.folderId ?? null) === folderId);
+    return folderId === null ? [...lists, ...this.folders] : lists;
+  }
+
+  private lastRankIn(folderId: string | null) {
+    return this.itemsIn(folderId).map((item) => item.lexoRank).sort().at(-1);
+  }
+
+  private tree() {
+    const byRank = <T extends { lexoRank: string }>(a: T, b: T) =>
+      a.lexoRank < b.lexoRank ? -1 : a.lexoRank > b.lexoRank ? 1 : 0;
+    return Response.json({
+      folders: [...this.folders].sort(byRank),
+      lists: [...this.lists].sort(byRank),
+    } satisfies ListsDto);
+  }
+
+  /** Like the API, a folder whose last list has left goes, if the user wants that. */
+  private removeIfEmpty(folderId: string | null | undefined) {
+    if (!folderId || !this.settings.removeEmptyFolders) return;
+    if (this.lists.some((l) => l.folderId === folderId)) return;
+    this.folders = this.folders.filter((f) => f.id !== folderId);
+  }
+
+  /** Like the API, a rank between neighbours that are both in the given place. */
+  private rankBetween(folderId: string | null, beforeId: string | null, afterId: string | null) {
+    const items = this.itemsIn(folderId);
+    const before = items.find(({ id }) => id === beforeId);
+    const after = items.find(({ id }) => id === afterId);
+    if ((beforeId && !before) || (afterId && !after)) return null;
+    if (before && after && before.lexoRank >= after.lexoRank) return null;
+    return LexoRank.between(before?.lexoRank, after?.lexoRank);
+  }
+
+  /** Like the API: lists and folders, moved, grouped, renamed and deleted. */
+  private handleLists(request: string, init: RequestInit) {
+    if (request === "GET https://api.test/lists") return this.tree();
+
+    if (request === "POST https://api.test/lists") {
+      if (this.failLists) return new Response(null, { status: 500 });
+      const body = JSON.parse(String(init.body)) as CreateListRequest;
+      if (!body.name.trim()) return new Response(null, { status: 400 });
+      const folderId = body.folderId ?? null;
+      if (folderId && !this.folders.some((f) => f.id === folderId)) return new Response(null, { status: 404 });
+      return Response.json(this.seedList(body.name.trim(), folderId), { status: 201 });
+    }
+
+    if (request === "POST https://api.test/folders") {
+      if (this.failLists) return new Response(null, { status: 500 });
+      const body = JSON.parse(String(init.body)) as CreateFolderRequest;
+      const target = this.lists.find(({ id }) => id === body.targetListId);
+      const list = this.lists.find(({ id }) => id === body.listId);
+      if (!target || !list) return new Response(null, { status: 404 });
+      if (target.folderId || target === list) return new Response(null, { status: 400 });
+      const previousFolder = list.folderId;
+      const folder: ListFolderDto = { id: `folder-${++this.folderCount}`, name: body.name.trim(), lexoRank: target.lexoRank };
+      this.folders.push(folder);
+      Object.assign(target, { folderId: folder.id, lexoRank: LexoRank.between() });
+      Object.assign(list, { folderId: folder.id, lexoRank: LexoRank.between(target.lexoRank) });
+      this.removeIfEmpty(previousFolder);
+      return this.tree();
+    }
+
+    const match = request.match(/^(PATCH|DELETE) https:\/\/api\.test\/(lists|folders)\/([^/]+)(\/position)?$/);
+    if (!match) return null;
+    const [, method, kind, id, isMove] = match;
+
+    if (kind === "folders") {
+      const folder = this.folders.find((f) => f.id === id);
+      if (!folder) return new Response(null, { status: 404 });
+      if (this.failLists) return new Response(null, { status: 500 });
+
+      if (method === "DELETE") {
+        const lists = this.lists.filter((l) => l.folderId === id).sort((a, b) => (a.lexoRank < b.lexoRank ? -1 : 1));
+        if (this.settings.deleteListsWithFolder) {
+          const ids = new Set(lists.map((l) => l.id));
+          this.lists = this.lists.filter((l) => !ids.has(l.id));
+          this.tasks = this.tasks.filter((t) => !t.todoListId || !ids.has(t.todoListId));
+        } else {
+          const next = this.itemsIn(null)
+            .filter((item) => item.id !== id && item.lexoRank > folder.lexoRank)
+            .map((item) => item.lexoRank)
+            .sort()[0];
+          let previous: string | undefined;
+          for (const list of lists) {
+            previous = previous === undefined ? folder.lexoRank : LexoRank.between(previous, next);
+            Object.assign(list, { folderId: null, lexoRank: previous });
+          }
+        }
+        this.folders = this.folders.filter((f) => f !== folder);
+        return this.tree();
+      }
+
+      if (isMove) {
+        const body = JSON.parse(String(init.body)) as UpdateFolderPositionRequest;
+        const rank = this.rankBetween(null, body.beforeId, body.afterId);
+        if (rank === null) return new Response(null, { status: 404 });
+        folder.lexoRank = rank;
+        return this.tree();
+      }
+
+      const body = JSON.parse(String(init.body)) as UpdateFolderRequest;
+      if (body.name !== undefined && !body.name.trim()) return new Response(null, { status: 400 });
+      if (body.name !== undefined) folder.name = body.name.trim();
+      return this.tree();
+    }
+
+    const list = this.lists.find((l) => l.id === id);
+    if (!list) return new Response(null, { status: 404 });
+    if (this.failLists) return new Response(null, { status: 500 });
+
+    if (method === "DELETE") {
+      this.lists = this.lists.filter((l) => l !== list);
+      this.tasks = this.tasks.filter((task) => task.todoListId !== id);
+      this.removeIfEmpty(list.folderId);
+      return new Response(null, { status: 204 });
+    }
+
+    if (isMove) {
+      const body = JSON.parse(String(init.body)) as UpdateListPositionRequest;
+      if (body.folderId && !this.folders.some((f) => f.id === body.folderId)) {
+        return new Response(null, { status: 404 });
+      }
+      const rank = this.rankBetween(body.folderId, body.beforeId, body.afterId);
+      if (rank === null) return new Response(null, { status: 404 });
+      const previousFolder = list.folderId;
+      Object.assign(list, { folderId: body.folderId, lexoRank: rank });
+      if (previousFolder !== body.folderId) this.removeIfEmpty(previousFolder);
+      return this.tree();
+    }
+
+    const body = JSON.parse(String(init.body)) as UpdateListRequest;
+    if (body.name !== undefined && !body.name.trim()) return new Response(null, { status: 400 });
+    if (body.name !== undefined) list.name = body.name.trim();
+    return Response.json(list);
   }
 
   /** Builds a subtask, given a place after any subtasks of the task it is added to. */
@@ -179,6 +387,20 @@ export class FakeTaskServer {
     const subtaskResponse = this.handleSubtasks(request, init);
     if (subtaskResponse) return subtaskResponse;
 
+    const listResponse = this.handleLists(request, init);
+    if (listResponse) return listResponse;
+
+    if (request.endsWith(" https://api.test/profile")) {
+      if (this.failProfile) return new Response(null, { status: 500 });
+      if (init.method === "PATCH") {
+        // Like the API: trimmed, and never blank.
+        const { displayName } = JSON.parse(String(init.body)) as UpdateProfileRequest;
+        if (displayName !== undefined && !displayName.trim()) return new Response(null, { status: 400 });
+        if (displayName !== undefined) this.profile = { ...this.profile, displayName: displayName.trim() };
+      }
+      return Response.json(this.profile);
+    }
+
     if (request === "GET https://api.test/tasks") {
       if (this.failLoads) return new Response(null, { status: 500 });
       return Response.json(this.inOrder());
@@ -236,6 +458,12 @@ export class FakeTaskServer {
         this.placeInWeek(task, body.weekLexoRank, previousWeek);
       }
       if (body.dueDateSet) task.dueDate = body.dueDate;
+      if (body.todoListIdSet) {
+        if (body.todoListId && !this.lists.some(({ id }) => id === body.todoListId)) {
+          return new Response(null, { status: 404 });
+        }
+        task.todoListId = body.todoListId ?? null;
+      }
       return Response.json(task);
     }
 

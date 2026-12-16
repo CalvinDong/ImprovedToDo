@@ -4,6 +4,8 @@ import { motion } from "framer-motion";
 import { useCompleteTaskMutation } from "../../hooks/useCompleteTaskMutation.ts";
 import { useQuery } from "@tanstack/react-query";
 import { tasksQueryOptions } from "../../api/taskQueries.ts";
+import { listsQueryOptions } from "../../../lists/listApi.ts";
+import { buildTree } from "../../../lists/model/listTree.ts";
 import { useUpdateTaskMutation } from "../../hooks/useUpdateTaskMutation.ts";
 import { useDeleteTaskMutation } from "../../hooks/useDeleteTaskMutation.ts";
 import { usePlanTask } from "../../hooks/usePlanTask.ts";
@@ -39,6 +41,9 @@ export default function SelectedTaskPanel({
     const { planTask, setDueDate, isError: isPlanError } = usePlanTask(list, today);
 
     const { data: tasks = [] } = useQuery(tasksQueryOptions(list));
+    const { data: listsData } = useQuery(listsQueryOptions);
+    // In the order the navigation panel shows them, grouped by folder.
+    const listTree = listsData ? buildTree(listsData) : [];
 
     const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
 
@@ -268,6 +273,61 @@ export default function SelectedTaskPanel({
                         </p>
                     )}
                 </motion.div>
+
+                <motion.div
+                    initial={{ x: "2rem", opacity: 0 }}
+                    animate={{ x: "0rem", opacity: 1 }}
+                    exit={{ x: "2rem", opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="divider"
+                >
+                </motion.div>
+
+                <motion.div
+                    initial={{ x: "2rem", opacity: 0 }}
+                    animate={{ x: "0rem", opacity: 1 }}
+                    exit={{ x: "2rem", opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="flex items-center gap-3"
+                >
+                    <label htmlFor="task-list" className="text-sm text-base-content/70">
+                        List
+                    </label>
+                    <select
+                        id="task-list"
+                        className="select select-sm w-full min-w-0"
+                        value={selectedTask.todoListId ?? ""}
+                        disabled={isBeingCreated}
+                        onChange={(e) =>
+                            updateTaskMutation.mutate({
+                                taskId: selectedTask.id,
+                                data: { todoListIdSet: true, todoListId: e.target.value || null },
+                            })
+                        }
+                    >
+                        <option value="">No list</option>
+                        {listTree.map((item) =>
+                            item.kind === "folder" ? (
+                                <optgroup key={item.folder.id} label={item.folder.name}>
+                                    {item.lists.map((option) => (
+                                        <option key={option.id} value={option.id}>
+                                            {option.name}
+                                        </option>
+                                    ))}
+                                </optgroup>
+                            ) : (
+                                <option key={item.list.id} value={item.list.id}>
+                                    {item.list.name}
+                                </option>
+                            )
+                        )}
+                    </select>
+                </motion.div>
+                {updateTaskMutation.isError && (
+                    <p role="alert" className="mt-2 text-sm text-error">
+                        The change could not be saved. Please try again.
+                    </p>
+                )}
 
                 <motion.div
                     initial={{ x: "2rem", opacity: 0 }}

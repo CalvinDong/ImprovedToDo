@@ -91,6 +91,7 @@ export default function WeekPlan({ list }: Props) {
     sticky: { top: titleHeight, scroller },
     order: "week" as const,
     allTasks: weekTasks,
+    showList: true,
     today,
     onMove: reorderTaskMutation.mutate,
     onOpen: toggleTaskPanel,
