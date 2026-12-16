@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Authentication;
 
 public class AuthModule : IModule
 {
+  /// <summary>The rate limit on signing up, set in Program.cs.</summary>
+  public const string RegistrationLimit = "registration";
+
   public IServiceCollection RegisterModule(IServiceCollection services)
   {
     services.AddScoped<IAuthService, AuthService>();
@@ -25,7 +28,7 @@ public class AuthModule : IModule
           return Results.BadRequest(result.Errors);
 
         return Results.Ok("User created");
-      });
+      }).RequireRateLimiting(RegistrationLimit);
         
       endpoints.MapMethods("/connect/authorize", new[] { "GET", "POST" }, async (IAuthService authService, HttpContext context) =>
       {

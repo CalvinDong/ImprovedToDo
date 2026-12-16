@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,31 @@ builder.Services
 
 builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
 builder.Services.AddRazorPages();
+
+// Limits on guessing passwords and on signing up. The README has the trade-offs.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ILoginThrottle, LoginThrottle>();
+builder.Services.AddSingleton<IKnownBrowsers, KnownBrowsers>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, _) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
+            context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
+
+        return ValueTask.CompletedTask;
+    };
+
+    options.AddPolicy(AuthModule.RegistrationLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+        ClientNetwork.Of(context.Connection.RemoteIpAddress),
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromHours(1)
+        }));
+});
 
 builder.Services
     .AddDatabase(builder.Configuration)
@@ -55,6 +81,8 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseCors("SpaCors");
+// After CORS, so that the frontend can read a refusal.
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -163,3 +163,107 @@ DELETE FROM "OpenIddictAuthorizations" WHERE "Subject" IN
 DELETE FROM "AspNetUsers" WHERE "NormalizedEmail" = 'ADMIN@TEST.COM';
 COMMIT;
 ```
+
+## Sign-in and sign-up limits
+
+| What is counted | Limit | What it's for |
+| --- | --- | --- |
+| Attempts on one email from one address | 5 in 15 minutes | Guessing one account's password |
+| Attempts from one address, on any email | 30 in 15 minutes | Trying one password on many accounts |
+| Attempts on one email, from any address | 50 in an hour | Guessing from many addresses |
+| Attempts from a browser that has signed in to that account before, instead of the three above | 5 in 15 minutes | Keeping an attacker from locking the owner out |
+| Sign-ups from one address, failed ones too | 10 in an hour | Making accounts in bulk |
+
+An IPv6 address counts as its /64. A sign-in is counted before its password is
+checked and given back if it was right. Identity's lockout isn't used, as it
+counts afterwards: in testing it let all of 500 simultaneous guesses through.
+
+A correct sign-in gives the browser an encrypted cookie for that account,
+which lasts a year and is renewed by each sign-in. It only chooses which limit
+applies, and never signs anyone in. It stops counting when the password or email
+changes, through the account's security stamp. A browser keeps the latest ten
+accounts' cookies.
+
+The sign-in limits are in `LoginThrottle.cs`, the cookie in `KnownBrowsers.cs`,
+and the sign-up limit in `Program.cs`.
+
+### Known trade-offs
+
+These were accepted in December 2026, to be looked at again as noted.
+
+**Someone can lock a user out of browsers they haven't used before.**
+Fifty wrong passwords from ten addresses block that email for up to an hour,
+and can be repeated. This doesn't take a botnet: one IPv6 connection often has
+256 or more /64s, and in testing ten of them did it in under a second. Browsers
+the user has signed in on aren't affected. A new browser, a private window, or
+one with its cookies cleared is, as is any that last signed in before these
+cookies existed, or over a year ago.
+*Revisit:* when password reset exists, which should clear the block.
+
+**A copied known-browser cookie gets its own few guesses.**
+It allows 5 guesses in 15 minutes at that one account, whatever the other
+limits say, until the password changes or the year is up. While the copy is the
+browser's latest cookie, it can also use up that browser's attempts. Older
+copies can't, as each sign-in gives a new one.
+*Revisit:* with password reset, by offering to forget every browser.
+
+**Known browsers depend on the data protection keys.**
+App Service keeps the keys across restarts and instances, but not across
+deployment slots, and containers don't keep them unless set up to. Without
+them, every browser is forgotten and gets the usual limits.
+*Revisit:* before using slots or containers, by storing the keys in Blob
+Storage or Key Vault.
+
+**Changing a password doesn't end sessions yet.**
+It makes known browsers forgotten, but in testing the refresh token still worked
+and the login cookie still signed in without a password, as neither checks the
+security stamp. Nothing can change a password yet.
+*Revisit:* before adding password change or reset, which must end both.
+
+**One IPv6 connection can try a password on many accounts.**
+Each /64 gets its own 30 attempts, so a /56 gets 7,680 in 15 minutes and a /48
+far more. In testing, 600 of 600 such attempts from 20 /64s got through.
+*Revisit:* with further limits for each /56 and /48, or a CAPTCHA, if sign-in
+logs show this happening.
+
+**A password can still be guessed slowly.**
+50 an hour is 1,200 a day for one email, with no end.
+[NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) section
+3.2.2 wants a password disabled after no more than 100 failures in a row, until
+the account is recovered, so this doesn't meet it.
+*Revisit:* when password reset exists, as disabling a password needs a way back.
+Blocking common and leaked passwords at sign-up would also help.
+
+**The windows are fixed, so bursts can be nearly double.**
+A window starts at its first attempt. Attempts at the end of one and the start
+of the next can come to 9, 59 or 99 in a moment.
+*Revisit:* only if the limits are tightened to where that matters.
+
+**The counts are in the API's memory.**
+A restart or deploy clears them, and each instance or slot keeps its own, so
+two instances allow twice as many guesses.
+*Revisit:* before running more than one instance, with a shared store such as
+Redis.
+
+**They depend on seeing each client's real address.**
+Behind a proxy without `ASPNETCORE_FORWARDEDHEADERS_ENABLED` (see "HTTPS behind
+Azure's proxy"), everyone counts as one client, so 30 failures by anyone block
+sign-in for everyone. If the API can be reached around the proxy, addresses can
+be faked.
+Known browsers aren't affected by this.
+*Revisit:* before putting another proxy, such as Cloudflare or Front Door, in
+front, as the address seen would be that proxy's.
+
+**People sharing an address share its allowance.**
+An office, university or mobile network behind one IPv4 address shares the 30
+failed sign-ins and the 10 sign-ups.
+*Revisit:* if users on such networks report being blocked.
+
+**Correct sign-ins aren't limited.**
+They are given back, so someone with an account can make the API hash passwords
+over and over, which takes about 40 ms of processor time each.
+*Revisit:* if it shows up as load, with a higher limit on all requests to sign in.
+
+**Sign-up shows which emails have accounts.**
+It answers "already taken". Sign-in doesn't show it, by message or by timing.
+*Revisit:* when emails are verified, by giving the same answer either way.
