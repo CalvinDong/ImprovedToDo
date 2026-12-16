@@ -6,16 +6,12 @@ public interface IModule
  
 public static class ModuleExtensions
 {
-    // this could also be added into the DI container
-    static readonly List<IModule> registeredModules = new List<IModule>();
- 
     public static IServiceCollection RegisterModules(this IServiceCollection services)
     {
         var modules = DiscoverModules();
         foreach (var module in modules)
         {
             module.RegisterModule(services);
-            registeredModules.Add(module);
         }
  
         return services;
@@ -23,7 +19,7 @@ public static class ModuleExtensions
  
     public static WebApplication MapEndpoints(this WebApplication app)
     {
-        foreach (var module in registeredModules)
+        foreach (var module in DiscoverModules())
         {
             module.MapEndpoints(app);
         }
