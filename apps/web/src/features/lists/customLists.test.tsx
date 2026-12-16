@@ -19,6 +19,8 @@ let user: UserEvent;
 
 const sidebar = () => within(screen.getByRole("navigation", { name: "Lists" }));
 const heading = () => screen.getByRole("heading", { level: 1 });
+const newListField = () =>
+  sidebar().getByRole("textbox", { name: "New list name" }) as HTMLInputElement;
 
 async function openList(path: string, firstTitle?: string) {
   await openPage(path);
@@ -68,33 +70,56 @@ describe("the lists in the left panel", () => {
     server.seed("Loose task");
     await openList("/all-tasks", "Loose task");
 
-    await user.click(sidebar().getByRole("button", { name: "New list" }));
-    await user.type(sidebar().getByRole("textbox", { name: "New list name" }), "  Holiday {Enter}");
+    // Always there to type into, with nothing to open first.
+    expect(newListField().placeholder).toBe("New list");
+    await user.type(newListField(), "  Holiday {Enter}");
 
     await waitFor(() => expect(heading().textContent).toBe("Holiday"));
     expect(server.lists.map((list) => list.name)).toEqual(["Groceries", "Holiday"]);
     expect(sidebar().getAllByRole("link").map((link) => link.textContent)).toEqual(["Groceries", "Holiday"]);
     expect(shownTitles()).toEqual([]);
+    // Ready for another.
+    expect(newListField().value).toBe("");
   });
 
-  it("doesn't make a list without a name, and Escape gives up on it", async () => {
+  it("doesn't make a list without a name", async () => {
     await openList("/all-tasks");
 
-    await user.click(sidebar().getByRole("button", { name: "New list" }));
-    await user.type(sidebar().getByRole("textbox", { name: "New list name" }), "   {Enter}");
-    await user.keyboard("{Escape}");
+    await user.type(newListField(), "   {Enter}");
 
     expect(server.lists).toEqual([]);
-    expect(sidebar().queryByRole("textbox")).toBeNull();
-    expect(sidebar().getByRole("button", { name: "New list" })).toBeTruthy();
+    expect(sidebar().queryAllByRole("link")).toEqual([]);
+  });
+
+  it("clears the name and leaves the field on Escape, without making a list", async () => {
+    await openList("/all-tasks");
+
+    await user.type(newListField(), "Holiday{Escape}");
+
+    expect(newListField().value).toBe("");
+    expect(document.activeElement).not.toBe(newListField());
+    await user.type(newListField(), "{Enter}");
+    expect(server.lists).toEqual([]);
+  });
+
+  it("keeps what was typed when the field is left, until Enter makes the list", async () => {
+    await openList("/all-tasks");
+
+    await user.type(newListField(), "Holiday");
+    await user.click(document.body);
+
+    expect(newListField().value).toBe("Holiday");
+    expect(server.lists).toEqual([]);
+
+    await user.type(newListField(), "{Enter}");
+    await waitFor(() => expect(server.lists.map((list) => list.name)).toEqual(["Holiday"]));
   });
 
   it("says so when a list could not be made", async () => {
     server.failLists = true;
     await openList("/all-tasks");
 
-    await user.click(sidebar().getByRole("button", { name: "New list" }));
-    await user.type(sidebar().getByRole("textbox", { name: "New list name" }), "Holiday{Enter}");
+    await user.type(newListField(), "Holiday{Enter}");
 
     expect((await sidebar().findByRole("alert")).textContent).toMatch(/could not be created/);
     expect(sidebar().queryAllByRole("link")).toEqual([]);

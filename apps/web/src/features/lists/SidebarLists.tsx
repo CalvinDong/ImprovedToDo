@@ -10,13 +10,15 @@ export default function SidebarLists() {
   const navigate = useNavigate();
   const { data: lists = [], isError } = useQuery(listsQueryOptions);
   const createListMutation = useCreateListMutation();
-  const [isAdding, setIsAdding] = useState(false);
+  const [newName, setNewName] = useState("");
 
-  function addList(name: string) {
+  function addList() {
+    const name = newName.trim();
+    if (!name) return;
     createListMutation.mutate(name, {
       onSuccess: (list) => navigate(`/lists/${list.id}`),
     });
-    setIsAdding(false);
+    setNewName("");
   }
 
   return (
@@ -48,36 +50,37 @@ export default function SidebarLists() {
         ))}
       </ul>
 
-      {isAdding ? (
+      {/* Plain like "Add a subtask" in the task panel rather than a boxed input,
+          and always there, so there is nothing to open first. Unshaded, so the
+          only shaded row is the list being shown; it brightens on hover instead. */}
+      <label className="group mt-0.5 flex cursor-text items-center gap-1.5 px-2 py-1">
+        <span
+          aria-hidden="true"
+          className="text-base-content/40 transition-colors group-hover:text-base-content/70"
+        >
+          +
+        </span>
         <input
           type="text"
-          className="input input-sm mt-1 w-full"
-          placeholder="List name"
+          className="min-w-0 flex-1 bg-transparent p-0 outline-none placeholder:text-base-content/50
+                     group-hover:placeholder:text-base-content/75"
+          placeholder="New list"
           aria-label="New list name"
           maxLength={LIST_NAME_MAX_LENGTH}
-          autoFocus
-          onBlur={() => setIsAdding(false)}
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setIsAdding(false);
-              return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addList();
             }
-            if (e.key !== "Enter") return;
-            const name = e.currentTarget.value.trim();
-            if (name) addList(name);
+            if (e.key === "Escape") {
+              setNewName("");
+              e.currentTarget.blur();
+            }
           }}
         />
-      ) : (
-        <button
-          type="button"
-          className="mt-1 flex items-center gap-1.5 rounded-field px-2 py-1 text-left text-sm text-base-content/60
-                     transition-colors hover:bg-base-200 hover:text-base-content"
-          onClick={() => setIsAdding(true)}
-        >
-          <span aria-hidden="true" className="text-base leading-none">+</span>
-          New list
-        </button>
-      )}
+      </label>
 
       {createListMutation.isError && (
         <p role="alert" className="mt-1 text-sm text-error">
