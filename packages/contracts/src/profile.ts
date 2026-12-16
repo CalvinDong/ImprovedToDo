@@ -5,3 +5,9 @@ export interface ProfileDto {
   /** When the account was made; null for accounts made before this was recorded */
   createdAtUtc?: string | null
 }
+
+/** Fields that are left out keep their current value. */
+export interface UpdateProfileRequest {
+  /** Trimmed; 1 to 50 characters */
+  displayName?: string
+}

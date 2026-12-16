@@ -3,8 +3,9 @@ import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeTaskServer, openPage, setUpTaskPages, tearDownTaskPages } from "../tasks/components/testUtils";
 
-// The profile page shows the user's own account: their name, email and when
-// they joined. Changing the password is shown, but isn't available yet.
+// The profile page shows the user's own account: their name, which they can
+// change, their email and when they joined. Changing the password is shown, but
+// isn't available yet.
 
 let server: FakeTaskServer;
 let user: UserEvent;
@@ -13,7 +14,8 @@ let user: UserEvent;
 async function accountDetails() {
   const account = await screen.findByRole("region", { name: "Account" });
   const terms = within(account).getAllByRole("term").map((t) => t.textContent);
-  const values = within(account).getAllByRole("definition").map((d) => d.textContent);
+  // The value only, leaving out any button beside it.
+  const values = within(account).getAllByRole("definition").map((d) => d.querySelector("span")?.textContent);
   return Object.fromEntries(terms.map((term, i) => [term, values[i]]));
 }
 
@@ -81,5 +83,78 @@ describe("the profile page", () => {
     expect((await accountDetails()).Email).toBe("ann@example.com");
     const link = within(screen.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Profile" });
     expect(link.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("changing the name", () => {
+  const nameField = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Display name" });
+
+  async function startEditing() {
+    await accountDetails();
+    await user.click(screen.getByRole("button", { name: "Edit name" }));
+  }
+
+  it("saves a new name with Enter, trimmed, starting from the current one selected", async () => {
+    await openPage("/profile");
+    await startEditing();
+
+    const field = nameField();
+    expect(field.value).toBe("Ann Example");
+    expect(field.value.slice(field.selectionStart!, field.selectionEnd!)).toBe("Ann Example");
+    await user.keyboard("  Annie  {Enter}");
+
+    expect((await accountDetails()).Name).toBe("Annie");
+    await waitFor(() => expect(server.profile.displayName).toBe("Annie"));
+    expect(screen.queryByRole("textbox", { name: "Display name" })).toBeNull();
+  });
+
+  it("saves with the Save button, and gives a name to an account without one", async () => {
+    server.profile = { ...server.profile, displayName: "" };
+    await openPage("/profile");
+    await startEditing();
+
+    await user.type(nameField(), "Ann");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect((await accountDetails()).Name).toBe("Ann");
+    await waitFor(() => expect(server.profile.displayName).toBe("Ann"));
+  });
+
+  it("keeps the old name when Escape or Cancel is used", async () => {
+    await openPage("/profile");
+
+    await startEditing();
+    await user.keyboard("Changed{Escape}");
+    expect((await accountDetails()).Name).toBe("Ann Example");
+
+    await startEditing();
+    await user.keyboard("Changed");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect((await accountDetails()).Name).toBe("Ann Example");
+    expect(server.profile.displayName).toBe("Ann Example");
+  });
+
+  it("can't save a blank name", async () => {
+    await openPage("/profile");
+    await startEditing();
+
+    await user.clear(nameField());
+    await user.type(nameField(), "   {Enter}");
+
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
+    expect(nameField()).toBeTruthy();
+    expect(server.profile.displayName).toBe("Ann Example");
+  });
+
+  it("restores the old name and says so when saving fails", async () => {
+    await openPage("/profile");
+    await startEditing();
+    server.failProfile = true;
+
+    await user.keyboard("Annie{Enter}");
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not be saved/);
+    expect((await accountDetails()).Name).toBe("Ann Example");
   });
 });

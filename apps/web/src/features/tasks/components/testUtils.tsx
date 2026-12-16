@@ -13,6 +13,7 @@ import type {
   TaskDto,
   ListFolderDto,
   ProfileDto,
+  UpdateProfileRequest,
   ListsDto,
   TodoListDto,
   SubTaskDto,
@@ -389,8 +390,14 @@ export class FakeTaskServer {
     const listResponse = this.handleLists(request, init);
     if (listResponse) return listResponse;
 
-    if (request === "GET https://api.test/profile") {
+    if (request.endsWith(" https://api.test/profile")) {
       if (this.failProfile) return new Response(null, { status: 500 });
+      if (init.method === "PATCH") {
+        // Like the API: trimmed, and never blank.
+        const { displayName } = JSON.parse(String(init.body)) as UpdateProfileRequest;
+        if (displayName !== undefined && !displayName.trim()) return new Response(null, { status: 400 });
+        if (displayName !== undefined) this.profile = { ...this.profile, displayName: displayName.trim() };
+      }
       return Response.json(this.profile);
     }
 

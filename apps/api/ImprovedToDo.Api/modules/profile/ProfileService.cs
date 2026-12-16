@@ -21,4 +21,25 @@ public class ProfileService : IProfileService
             ? throw new NotFoundException("Profile not found.")
             : ProfileResponse.FromEntity(user);
     }
+
+    public async Task<ProfileResponse> UpdateProfile(
+        UpdateProfileRequest request, string userId, CancellationToken ct)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(x => x.Id == userId, ct)
+            ?? throw new NotFoundException("Profile not found.");
+
+        if (request.DisplayName is not null)
+            user.DisplayName = request.DisplayName.Trim();
+
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("The profile was modified by another request.");
+        }
+
+        return ProfileResponse.FromEntity(user);
+    }
 }
