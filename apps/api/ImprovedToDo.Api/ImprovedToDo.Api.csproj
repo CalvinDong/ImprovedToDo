@@ -22,4 +22,22 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>
 
+  <!-- Settings are each machine's own and can hold secrets. A host gets them from its environment. -->
+  <ItemGroup>
+    <Content Update="**/appsettings*.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <!-- Publishing doesn't empty its folder, so a file from an earlier publish would still be deployed. -->
+  <Target Name="RefuseSettingsInPublishOutput" AfterTargets="CopyFilesToPublishDirectory">
+    <PropertyGroup>
+      <!-- A property, as a wildcard inside a function's result isn't expanded. -->
+      <_PublishRoot>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_PublishRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PublishedSettings Include="$(_PublishRoot)appsettings*.json" />
+    </ItemGroup>
+    <Error Condition="'@(_PublishedSettings)' != ''"
+           Text="The publish folder has settings files, which can hold secrets: @(_PublishedSettings, ', '). Remove them or publish to an empty folder." />
+  </Target>
+
 </Project>

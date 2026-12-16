@@ -81,6 +81,21 @@ URI registrations. Replace the example domains with the actual deployment
 domains. Configure the database connection separately as
 `ConnectionStrings__DefaultConnection`; do not commit it.
 
+#### Settings and publishing
+
+`dotnet publish` leaves out every `appsettings*.json`, as they are each
+machine's own and can hold passwords, so a host gets all of its settings from
+its environment. Besides those above and below, set this, as without a settings
+file .NET logs every request and SQL statement:
+
+```text
+Logging__LogLevel__Default=Warning
+```
+
+A publish fails if its folder still has a settings file from an earlier one.
+Empty the folder and publish again. This only protects `dotnet publish`: never
+deploy by zipping the project's folder, which has the settings files in it.
+
 #### HTTPS behind Azure's proxy
 
 On App Service for Linux, and in containers, HTTPS ends at Azure's proxy and the
