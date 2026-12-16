@@ -81,6 +81,20 @@ URI registrations. Replace the example domains with the actual deployment
 domains. Configure the database connection separately as
 `ConnectionStrings__DefaultConnection`; do not commit it.
 
+#### HTTPS behind Azure's proxy
+
+On App Service for Linux, and in containers, HTTPS ends at Azure's proxy and the
+API receives plain HTTP. Add this setting, or every login fails with "This
+server only accepts HTTPS requests":
+
+```text
+ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+```
+
+The API then believes the scheme and client address that whoever connects to it
+reports, so only use the setting where the API can't be reached except through
+the proxy.
+
 #### Token certificates
 
 Outside Development the API signs and encrypts its tokens with two certificates
