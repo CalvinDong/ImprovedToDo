@@ -4,12 +4,15 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { RouterProvider } from "react-router-dom";
 import { vi } from "vitest";
 import type {
+  CreateListRequest,
   CreateSubtaskRequest,
   CreateTaskRequest,
   SettingsDto,
   SetTaskCompletedRequest,
   TaskDto,
+  TodoListDto,
   SubTaskDto,
+  UpdateListRequest,
   UpdateSettingsRequest,
   UpdateSubtaskPositionRequest,
   UpdateSubtaskRequest,
@@ -33,6 +36,7 @@ vi.hoisted(() => {
 /** An in-memory stand-in for the API. */
 export class FakeTaskServer {
   tasks: TaskDto[] = [];
+  lists: TodoListDto[] = [];
   created: CreateTaskRequest[] = [];
   settings: SettingsDto = {
     keepFinishedTasksInWeek: true,
@@ -42,6 +46,7 @@ export class FakeTaskServer {
   failCreates = false;
   failUpdates = false;
   failSubtasks = false;
+  failLists = false;
   /** Fails loading the tasks, as when the connection drops */
   failLoads = false;
   private subtaskCount = 0;
@@ -92,6 +97,43 @@ export class FakeTaskServer {
     this.placeInWeek(task, fields.weekLexoRank ?? undefined);
     this.tasks.push(task);
     return task;
+  }
+
+  /** Adds a list that was saved before the page was opened. */
+  seedList(name: string) {
+    const list: TodoListDto = { id: `list-${this.lists.length + 1}`, name, order: this.lists.length };
+    this.lists.push(list);
+    return list;
+  }
+
+  /** Like the API: lists can be added, renamed, and deleted along with their tasks. */
+  private handleLists(request: string, init: RequestInit) {
+    if (request === "GET https://api.test/lists") return Response.json(this.lists);
+
+    if (request === "POST https://api.test/lists") {
+      if (this.failLists) return new Response(null, { status: 500 });
+      const body = JSON.parse(String(init.body)) as CreateListRequest;
+      if (!body.name.trim()) return new Response(null, { status: 400 });
+      return Response.json(this.seedList(body.name.trim()), { status: 201 });
+    }
+
+    const match = request.match(/^(PATCH|DELETE) https:\/\/api\.test\/lists\/([^/]+)$/);
+    if (!match) return null;
+    const [, method, listId] = match;
+    const list = this.lists.find(({ id }) => id === listId);
+    if (!list) return new Response(null, { status: 404 });
+    if (this.failLists) return new Response(null, { status: 500 });
+
+    if (method === "DELETE") {
+      this.lists = this.lists.filter((l) => l !== list);
+      this.tasks = this.tasks.filter((task) => task.todoListId !== listId);
+      return new Response(null, { status: 204 });
+    }
+
+    const body = JSON.parse(String(init.body)) as UpdateListRequest;
+    if (body.name !== undefined && !body.name.trim()) return new Response(null, { status: 400 });
+    if (body.name !== undefined) list.name = body.name.trim();
+    return Response.json(list);
   }
 
   /** Builds a subtask, given a place after any subtasks of the task it is added to. */
@@ -179,6 +221,9 @@ export class FakeTaskServer {
     const subtaskResponse = this.handleSubtasks(request, init);
     if (subtaskResponse) return subtaskResponse;
 
+    const listResponse = this.handleLists(request, init);
+    if (listResponse) return listResponse;
+
     if (request === "GET https://api.test/tasks") {
       if (this.failLoads) return new Response(null, { status: 500 });
       return Response.json(this.inOrder());
@@ -236,6 +281,12 @@ export class FakeTaskServer {
         this.placeInWeek(task, body.weekLexoRank, previousWeek);
       }
       if (body.dueDateSet) task.dueDate = body.dueDate;
+      if (body.todoListIdSet) {
+        if (body.todoListId && !this.lists.some(({ id }) => id === body.todoListId)) {
+          return new Response(null, { status: 404 });
+        }
+        task.todoListId = body.todoListId ?? null;
+      }
       return Response.json(task);
     }
 

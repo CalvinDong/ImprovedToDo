@@ -16,24 +16,33 @@ import ScrollFade from "../../components/ScrollFade.tsx";
 import TaskListSkeleton from "../../components/TaskListSkeleton.tsx";
 
 import type { AppShellOutletContext, TaskViewModel } from "../../model/taskTypes.ts";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence } from "framer-motion";
 
 
 
 interface Props {
   list: string;
+  /** Shows only the tasks in this list, and adds new tasks to it. Every task when left out. */
+  todoListId?: string;
+  title?: string;
+  /** Replaces the plain title, for a heading with its own controls */
+  heading?: ReactNode;
 }
 
-const COMPLETED_COLLAPSED_KEY = "all_tasks_completed_collapsed";
+const ALL_TASKS_COMPLETED_COLLAPSED_KEY = "all_tasks_completed_collapsed";
 
-const TaskList = ({ list }: Props) => {
+const TaskList = ({ list, todoListId, title = "All Tasks", heading }: Props) => {
+    // Each list remembers on its own whether its Completed group is folded away.
+    const completedCollapsedKey = todoListId
+        ? `list_${todoListId}_completed_collapsed`
+        : ALL_TASKS_COMPLETED_COLLAPSED_KEY;
     const { setSelectedTaskId, selectedTaskId, setSelectedTaskPanelKey, selectedTaskPanelKey } = useOutletContext<AppShellOutletContext>();
     const [sort, setSort] = useState(DEFAULT_SORT);
     const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
     // Folded away unless the user has opened it before.
     const [isCompletedCollapsed, setIsCompletedCollapsed] = useState(
-        () => localStorage.getItem(COMPLETED_COLLAPSED_KEY) !== "false"
+        () => localStorage.getItem(completedCollapsedKey) !== "false"
     );
     const completedId = useId();
     // The page scrolls in whatever area holds it, so the header looks for it.
@@ -43,13 +52,13 @@ const TaskList = ({ list }: Props) => {
 
     const today = useToday();
     const completeTaskMutation = useCompleteTaskMutation(list);
-    const { addTask } = useAddTask(list);
+    const { addTask } = useAddTask(list, todoListId);
     const reorderTaskMutation = useReorderTaskMutation(list);
 
     function toggleCompleted() {
         const isCollapsed = !isCompletedCollapsed;
         setIsCompletedCollapsed(isCollapsed);
-        localStorage.setItem(COMPLETED_COLLAPSED_KEY, String(isCollapsed));
+        localStorage.setItem(completedCollapsedKey, String(isCollapsed));
     }
 
     function openPanel(id: string, clientId?: string){
@@ -64,7 +73,7 @@ const TaskList = ({ list }: Props) => {
     }
 
     const {
-        data: tasks = [],
+        data: allTasks = [],
         isLoading,
         isError,
         error,
@@ -84,7 +93,7 @@ const TaskList = ({ list }: Props) => {
     })*/ 
 
     if (isLoading) {
-        return <TaskListSkeleton title="All Tasks" />;
+        return <TaskListSkeleton title={title} />;
     }
 
     if (isError) {
@@ -92,14 +101,18 @@ const TaskList = ({ list }: Props) => {
     }
     
 
+    const tasks = todoListId
+        ? allTasks.filter((task) => task.todoListId === todoListId)
+        : allTasks;
     const sortedTasks = sortTasks(tasks, sort, today);
     const openTasks = sortedTasks.filter((task) => !task.completed);
     const completedTasks = sortedTasks.filter((task) => task.completed);
 
-    // Both groups move tasks within the one order of every task.
+    // Both groups move tasks within the one order of every task, which a list
+    // shows only part of.
     const listProps = {
         order: "all" as const,
-        allTasks: tasks,
+        allTasks,
         today,
         isSortable: sort.field === "default",
         onMove: reorderTaskMutation.mutate,
@@ -124,17 +137,17 @@ const TaskList = ({ list }: Props) => {
                         and tasks don't show beside it. */}
                     <div
                         ref={setHeader}
-                        className="sticky top-0 z-50 -mx-6 -mt-6 flex items-center justify-between bg-base-300 px-6 pt-6"
+                        className="sticky top-0 z-50 -mx-6 -mt-6 flex items-start justify-between gap-3 bg-base-300 px-6 pt-6"
                     >
-                        <h1 className="text-4xl font-bold">All Tasks</h1>
-                        <div className="flex items-center gap-3 text-sm">
+                        {heading ?? <h1 className="text-4xl font-bold">{title}</h1>}
+                        <div className="flex shrink-0 items-center gap-3 text-sm">
                             {tasks.length > 0 && (
                                 <span className="text-base-content/60">
                                     {completedTasks.length} of {tasks.length} done
                                 </span>
                             )}
                             <TaskSortDropdown
-                                label="All Tasks"
+                                label={title}
                                 sort={sort}
                                 onSortChange={setSort}
                             />

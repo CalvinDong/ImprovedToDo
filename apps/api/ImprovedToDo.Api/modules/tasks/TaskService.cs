@@ -13,17 +13,10 @@ public class TaskService : ITaskService
 
     public async Task<TaskResponse> CreateTask(CreateTaskRequest request, string userId, CancellationToken ct)
     {
-        if (_context.TodoLists.Any())
-        {
-            var todoList = await _context.TodoLists
-            .AnyAsync(x => x.Id == request.TodoListId && x.UserId == userId, ct);
+        // A task with no list only appears in All Tasks and The Week.
+        if (request.TodoListId.HasValue)
+            await EnsureListExists(request.TodoListId.Value, userId, ct);
 
-            if (!todoList)
-            {
-                throw new NotFoundException("Todo list not found.");
-            }
-        }
-        
         var taskItem = new TodoItem
         {
             Id = Guid.NewGuid(),
@@ -122,15 +115,12 @@ public class TaskService : ITaskService
         if (request.Completed.HasValue)
             await SetCompleted(task, request.Completed.Value, ct);
 
-        if (request.TodoListId.HasValue)
+        if (request.TodoListIdSet)
         {
-            var todoListExists = await _context.TodoLists
-                .AnyAsync(x => x.Id == request.TodoListId.Value && x.UserId == userId, ct);
+            if (request.TodoListId.HasValue)
+                await EnsureListExists(request.TodoListId.Value, userId, ct);
 
-            if (!todoListExists)
-                throw new NotFoundException("Todo list not found.");
-
-            task.TodoListId = request.TodoListId.Value;
+            task.TodoListId = request.TodoListId;
         }
 
         task.UpdatedAt = DateTimeOffset.UtcNow;
@@ -222,11 +212,9 @@ public class TaskService : ITaskService
     if (request.AfterTaskId is not null && afterTask is null)
         throw new NotFoundException("After task not found.");
 
-    if (beforeTask is not null && beforeTask.TodoListId != task.TodoListId)
-        throw new ValidationException("Before task must belong to the same list.");
-
-    if (afterTask is not null && afterTask.TodoListId != task.TodoListId)
-        throw new ValidationException("After task must belong to the same list.");
+    // Every task has one place among all of the user's tasks, whatever list it is
+    // in, so its neighbours may be in other lists. A list shows its tasks in that
+    // same order.
 
     if (request.Order == TaskOrder.Week)
     {
@@ -303,6 +291,15 @@ public class TaskService : ITaskService
             .FirstOrDefaultAsync(ct);
 
         return setting ?? new UserSettings().CompleteSubtasksWithTask;
+    }
+
+    private async Task EnsureListExists(Guid listId, string userId, CancellationToken ct)
+    {
+        var exists = await _context.TodoLists
+            .AnyAsync(x => x.Id == listId && x.UserId == userId, ct);
+
+        if (!exists)
+            throw new NotFoundException("Todo list not found.");
     }
 
     private static string? GetRank(TodoItem? task, TaskOrder order) =>

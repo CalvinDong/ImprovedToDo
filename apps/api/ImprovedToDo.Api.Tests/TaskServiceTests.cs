@@ -635,6 +635,117 @@ public sealed class TaskServiceTests : IAsyncLifetime
         return task;
     }
 
+    [Fact]
+    public async Task CreateTask_WithNoList_WorksWhenListsExist()
+    {
+        // Regression: any list in the database, even another user's, used to make
+        // creating a task outside a list fail.
+        await SeedList("user-1", "Mine");
+        await SeedList("other", "Theirs");
+
+        var result = await _service.CreateTask(new CreateTaskRequest { Title = "Loose", LexoRank = "n" }, "user-1", default);
+
+        Assert.Null(result.TodoListId);
+        Assert.Null((await _database.Context.TodoItems.SingleAsync()).TodoListId);
+    }
+
+    [Fact]
+    public async Task CreateTask_InAList_IsListedOnlyInThatList()
+    {
+        var groceries = await SeedList("user-1", "Groceries");
+        var work = await SeedList("user-1", "Work");
+
+        await _service.CreateTask(new CreateTaskRequest { Title = "Milk", LexoRank = "n", TodoListId = groceries.Id }, "user-1", default);
+        await _service.CreateTask(new CreateTaskRequest { Title = "Report", LexoRank = "o", TodoListId = work.Id }, "user-1", default);
+
+        var inGroceries = await _service.GetTasks(new GetTasksQuery { TodoListId = groceries.Id }, "user-1", default);
+
+        Assert.Equal(["Milk"], inGroceries.Select(x => x.Title));
+        Assert.Equal(groceries.Id, inGroceries.Single().TodoListId);
+    }
+
+    [Fact]
+    public async Task CreateTask_InAnotherUsersList_IsRejected()
+    {
+        var theirs = await SeedList("other", "Theirs");
+
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.CreateTask(
+            new CreateTaskRequest { Title = "Sneaky", LexoRank = "n", TodoListId = theirs.Id }, "user-1", default));
+        Assert.False(await _database.Context.TodoItems.AnyAsync());
+    }
+
+    [Fact]
+    public async Task UpdateTask_MovesTaskIntoAnotherListAndOutOfAllLists()
+    {
+        var groceries = await SeedList("user-1", "Groceries");
+        var work = await SeedList("user-1", "Work");
+        var task = await SeedTask("user-1", "Task", "n", listId: groceries.Id);
+
+        var moved = await _service.UpdateTasks(
+            new UpdateTaskRequest { TodoListIdSet = true, TodoListId = work.Id }, task.Id, "user-1", default);
+        Assert.Equal(work.Id, moved!.TodoListId);
+
+        var removed = await _service.UpdateTasks(
+            new UpdateTaskRequest { TodoListIdSet = true, TodoListId = null }, task.Id, "user-1", default);
+        Assert.Null(removed!.TodoListId);
+        Assert.Null((await _database.Context.TodoItems.FindAsync(task.Id))!.TodoListId);
+    }
+
+    [Fact]
+    public async Task UpdateTask_WithoutTodoListIdSet_KeepsItsList()
+    {
+        var groceries = await SeedList("user-1", "Groceries");
+        var task = await SeedTask("user-1", "Task", "n", listId: groceries.Id);
+
+        var result = await _service.UpdateTasks(new UpdateTaskRequest { Title = "Renamed" }, task.Id, "user-1", default);
+
+        Assert.Equal(groceries.Id, result!.TodoListId);
+    }
+
+    [Fact]
+    public async Task UpdateTask_IntoAnotherUsersList_IsRejectedAndKeepsItsList()
+    {
+        var mine = await SeedList("user-1", "Mine");
+        var theirs = await SeedList("other", "Theirs");
+        var task = await SeedTask("user-1", "Task", "n", listId: mine.Id);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.UpdateTasks(
+            new UpdateTaskRequest { TodoListIdSet = true, TodoListId = theirs.Id }, task.Id, "user-1", default));
+
+        _database.Context.ChangeTracker.Clear();
+        Assert.Equal(mine.Id, (await _database.Context.TodoItems.SingleAsync()).TodoListId);
+    }
+
+    [Fact]
+    public async Task UpdatePosition_BetweenTasksInOtherLists_IsAllowed()
+    {
+        // Regression: All Tasks shows tasks from every list together, so a task
+        // can be dropped between tasks of other lists.
+        var groceries = await SeedList("user-1", "Groceries");
+        var work = await SeedList("user-1", "Work");
+        var before = await SeedTask("user-1", "Before", "a", listId: groceries.Id);
+        var moving = await SeedTask("user-1", "Moving", "z");
+        var after = await SeedTask("user-1", "After", "m", listId: work.Id);
+
+        await _service.UpdateTasksPosition(new UpdateTaskPositionRequest
+        {
+            BeforeTaskId = before.Id,
+            AfterTaskId = after.Id
+        }, moving.Id, "user-1", default);
+
+        var titles = (await _service.GetTasks(new GetTasksQuery(), "user-1", default)).Select(x => x.Title);
+        Assert.Equal(["Before", "Moving", "After"], titles);
+    }
+
+    private async Task<TodoList> SeedList(string userId, string name)
+    {
+        await EnsureUserExists(userId);
+        var list = new TodoList { Id = Guid.NewGuid(), Name = name, UserId = userId };
+        _database.Context.TodoLists.Add(list);
+        await _database.Context.SaveChangesAsync();
+        return list;
+    }
+
     private async Task<TodoItem> SeedTask(
         string userId,
         string title,
