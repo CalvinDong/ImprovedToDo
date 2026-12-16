@@ -26,7 +26,7 @@ function ListPageContent({ listId }: { listId: string }) {
   const { setSelectedTaskId, setSelectedTaskPanelKey } =
     useOutletContext<AppShellOutletContext>();
 
-  const { data: lists, isLoading, isError } = useQuery(listsQueryOptions);
+  const { data: lists, isLoading, isLoadingError } = useQuery(listsQueryOptions);
   const folders = lists?.folders ?? [];
   const { data: tasks = [] } = useQuery(tasksQueryOptions("tasks"));
   const renameListMutation = useRenameListMutation();
@@ -43,7 +43,7 @@ function ListPageContent({ listId }: { listId: string }) {
   let content;
   if (isLoading) {
     content = <TaskListSkeleton title="" />;
-  } else if (isError) {
+  } else if (isLoadingError) {
     content = <div role="alert">Your lists could not be loaded.</div>;
   } else if (!list) {
     content = (

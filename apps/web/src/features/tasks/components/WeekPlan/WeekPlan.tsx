@@ -49,7 +49,7 @@ export default function WeekPlan({ list }: Props) {
   const today = useToday();
   const weekStart = getWeekStart(today);
 
-  const { data: tasks = [], isLoading, isError, error } = useQuery(
+  const { data: tasks = [], isLoading, isLoadingError, error } = useQuery(
     tasksQueryOptions(list)
   );
   const {
@@ -68,7 +68,7 @@ export default function WeekPlan({ list }: Props) {
     return <TaskListSkeleton title="The Week" />;
   }
 
-  if (isError) {
+  if (isLoadingError) {
     return <div>{error instanceof Error ? error.message : "Failed to load tasks."}</div>;
   }
 

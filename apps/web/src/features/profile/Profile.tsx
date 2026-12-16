@@ -15,7 +15,7 @@ function formatJoined(createdAtUtc: string) {
 /** The user's own account: who they are, when they joined, and their password. */
 export default function Profile() {
   const passwordNoteId = useId();
-  const { data: profile, isPending, isError } = useQuery(profileQueryOptions);
+  const { data: profile, isPending, isLoadingError } = useQuery(profileQueryOptions);
 
   return (
     <div className="flex flex-col gap-8">
@@ -23,7 +23,7 @@ export default function Profile() {
 
       {isPending ? (
         <div>Loading your profile...</div>
-      ) : isError || !profile ? (
+      ) : isLoadingError || !profile ? (
         <div role="alert">Your profile could not be loaded.</div>
       ) : (
         <>

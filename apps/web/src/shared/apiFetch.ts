@@ -1,5 +1,4 @@
 import {
-  clearTokens,
   getAccessToken,
   refreshTokens,
 } from "../features/auth/authService";
@@ -25,10 +24,11 @@ export async function apiFetch(
   let response = await makeRequest(accessToken);
 
   if (response.status === 401) {
-    accessToken = await refreshTokens();
+    const current = getAccessToken();
+    // Another request may have refreshed while this one was on its way.
+    accessToken = current && current !== accessToken ? current : await refreshTokens();
 
     if (!accessToken) {
-      clearTokens();
       throw new Error("Session expired.");
     }
 

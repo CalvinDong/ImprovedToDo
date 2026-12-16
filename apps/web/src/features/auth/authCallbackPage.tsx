@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { handleAuthCallback } from "./authService";
+import { handleAuthCallback, takeReturnPath } from "./authService";
 import { useAuth } from "./authContext";
 
 export default function AuthCallbackPage() {
@@ -17,7 +17,7 @@ export default function AuthCallbackPage() {
       try {
         await handleAuthCallback(window.location.search);
         syncFromStorage();
-        navigate("/home", { replace: true });
+        navigate(takeReturnPath(), { replace: true });
       } catch (err) {
         clearSession();
 

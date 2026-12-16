@@ -1,8 +1,10 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -12,6 +14,8 @@ import {
   isAuthenticated as hasAuth,
   logout as authLogout,
   refreshTokens,
+  subscribeToSignOut,
+  subscribeToTokens,
 } from "./authService";
 import type { AuthContextValue } from "./authTypes";
 
@@ -26,8 +30,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => hasAuth());
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  async function login(): Promise<void> {
-    await beginLogin();
+  const hasTokens = useSyncExternalStore(subscribeToTokens, hasAuth);
+  // Pages stay up when a session ends under them, so that nothing on screen is lost.
+  const hasSessionEnded = isAuthenticated && !hasTokens && !isLoggingOut;
+
+  // A full load, so that none of the user's tasks are left on screen or in memory.
+  useEffect(() => subscribeToSignOut(() => window.location.replace("/")), []);
+
+  async function login(returnTo?: string): Promise<void> {
+    await beginLogin(returnTo);
   }
 
   async function refreshAccessToken(): Promise<string | null> {
@@ -60,13 +71,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       accessToken,
       isAuthenticated,
       isLoggingOut,
+      hasSessionEnded,
       login,
       logout,
       refreshAccessToken,
       syncFromStorage,
       clearSession,
     }),
-    [accessToken, isAuthenticated, isLoggingOut]
+    [accessToken, isAuthenticated, isLoggingOut, hasSessionEnded]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

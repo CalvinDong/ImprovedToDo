@@ -28,7 +28,7 @@ function readClosedFolders(): Set<string> {
  * into, out of and between folders.
  */
 export default function SidebarLists() {
-  const { data, isError } = useQuery(listsQueryOptions);
+  const { data, isLoadingError } = useQuery(listsQueryOptions);
   const { data: settings } = useQuery(settingsQueryOptions);
   const tree = useMemo(() => (data ? buildTree(data) : []), [data]);
   const dropMutation = useDropMutation();
@@ -111,7 +111,7 @@ export default function SidebarLists() {
         Lists
       </h2>
 
-      {isError && (
+      {isLoadingError && (
         <p role="alert" className="text-sm text-error">
           Your lists could not be loaded.
         </p>
