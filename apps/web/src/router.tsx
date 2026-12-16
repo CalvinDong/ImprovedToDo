@@ -5,6 +5,7 @@ import AllTasksPage from "./pages/allTasksPage";
 import WeekPage from "./pages/weekPage";
 import SettingsPage from "./pages/settingsPage";
 import ListPage from "./pages/listPage";
+import ProfilePage from "./pages/profilePage";
 import LogoutPage from "./pages/logoutPage";
 import LoginPage from "./pages/loginPage";
 import AuthCallbackPage from "./features/auth/authCallbackPage";
@@ -44,6 +45,7 @@ export const router = createBrowserRouter([
           { path: "all-tasks", element: <AllTasksPage /> },
           { path: "lists/:listId", element: <ListPage /> },
           { path: "settings", element: <SettingsPage /> },
+          { path: "profile", element: <ProfilePage /> },
           //{ path: "app/tasks", element: <TasksPage /> },
         ],
       },

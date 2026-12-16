@@ -12,6 +12,7 @@ import type {
   SetTaskCompletedRequest,
   TaskDto,
   ListFolderDto,
+  ProfileDto,
   ListsDto,
   TodoListDto,
   SubTaskDto,
@@ -44,6 +45,12 @@ export class FakeTaskServer {
   tasks: TaskDto[] = [];
   lists: TodoListDto[] = [];
   folders: ListFolderDto[] = [];
+  profile: ProfileDto = {
+    displayName: "Ann Example",
+    email: "ann@example.com",
+    createdAtUtc: "2026-12-01T09:30:00Z",
+  };
+  failProfile = false;
   created: CreateTaskRequest[] = [];
   settings: SettingsDto = {
     keepFinishedTasksInWeek: true,
@@ -381,6 +388,11 @@ export class FakeTaskServer {
 
     const listResponse = this.handleLists(request, init);
     if (listResponse) return listResponse;
+
+    if (request === "GET https://api.test/profile") {
+      if (this.failProfile) return new Response(null, { status: 500 });
+      return Response.json(this.profile);
+    }
 
     if (request === "GET https://api.test/tasks") {
       if (this.failLoads) return new Response(null, { status: 500 });

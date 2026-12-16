@@ -22,7 +22,8 @@ public class AuthService : IAuthService
         {
             DisplayName = request.DisplayName,
             Email = request.Email,
-            UserName = request.Email
+            UserName = request.Email,
+            CreatedAt = DateTimeOffset.UtcNow
         };
         
         if (string.IsNullOrEmpty(user.DisplayName)){
