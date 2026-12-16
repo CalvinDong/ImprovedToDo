@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { listsQueryOptions } from "./listApi";
 import { useCreateListMutation } from "./useListMutations";
 import { LIST_NAME_MAX_LENGTH } from "./listRules";
+import { SidebarIconSlot, SidebarLink } from "../../layouts/SidebarLink";
 
 /** The user's own lists, in the left panel, with a way to make another. */
 export default function SidebarLists() {
@@ -23,7 +24,7 @@ export default function SidebarLists() {
 
   return (
     <nav aria-label="Lists" className="flex flex-col">
-      <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-base-content/50">
+      <h2 className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-base-content/50">
         Lists
       </h2>
 
@@ -33,19 +34,10 @@ export default function SidebarLists() {
         </p>
       )}
 
-      <ul className="flex flex-col">
+      <ul className="flex flex-col gap-1">
         {lists.map((list) => (
           <li key={list.id}>
-            <NavLink
-              to={`/lists/${list.id}`}
-              className={({ isActive }) =>
-                `my-0.5 block rounded-field px-2 py-1 wrap-break-word transition-colors hover:bg-base-200 ${
-                  isActive ? "bg-base-200 font-semibold" : ""
-                }`
-              }
-            >
-              {list.name}
-            </NavLink>
+            <SidebarLink to={`/lists/${list.id}`} icon="listBullet" label={list.name} />
           </li>
         ))}
       </ul>
@@ -53,12 +45,10 @@ export default function SidebarLists() {
       {/* Plain like "Add a subtask" in the task panel rather than a boxed input,
           and always there, so there is nothing to open first. Unshaded, so the
           only shaded row is the list being shown; it brightens on hover instead. */}
-      <label className="group mt-0.5 flex cursor-text items-center gap-1.5 px-2 py-1">
-        <span
-          aria-hidden="true"
-          className="text-base-content/40 transition-colors group-hover:text-base-content/70"
-        >
-          +
+      {/* The "+" sits in the icon column, so the name lines up with the lists'. */}
+      <label className="group mt-1 flex cursor-text items-center gap-3 px-3 py-2 text-sm">
+        <span className="text-base-content/40 transition-colors group-hover:text-base-content/70">
+          <SidebarIconSlot icon="plus" />
         </span>
         <input
           type="text"

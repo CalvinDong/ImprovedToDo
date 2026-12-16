@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Outlet, Link } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAuth } from "../features/auth/authContext";
 import SelectedTaskPanel from "../features/tasks/components/SelectedTaskPanel/SelectedTaskPanel";
 import SidebarLists from "../features/lists/SidebarLists";
+import { SidebarButton, SidebarLink } from "./SidebarLink";
 import type { AppShellOutletContext } from "../features/tasks/model/taskTypes";
 
 function pxToRem(px: number) {
@@ -84,17 +85,29 @@ export default function AppShellLayout() {
     >
       {/* LEFT PANEL */}
       <aside className="min-w-0 overflow-y-auto border-base-300 bg-base-100 p-4" onMouseDown={closePanel}>
-        <div className="flex flex-col" onMouseDown={(e) => e.stopPropagation()}>
-              <Link to="/the-week" className="my-1.5">The Week</Link>
-              <Link to="/all-tasks" className="my-1.5">All Tasks</Link>
-              <Link to="/profile" className="my-1.5">Profile</Link>
-              <Link to="/settings" className="my-1.5">Settings</Link>
-              <button className="btn btn-primary" onClick={logout}>
-                Logout
-              </button>
-              <div className="divider my-1.5 "></div>
-              <SidebarLists />
-            </div>
+        {/* At least the panel's height, so Settings and Log out sit at its bottom. */}
+        <div className="flex min-h-full flex-col">
+          <nav aria-label="Pages" className="flex flex-col gap-1" onMouseDown={(e) => e.stopPropagation()}>
+            <SidebarLink to="/profile" icon="userCircle" label="Profile" />
+            <SidebarLink to="/the-week" icon="calendarDays" label="The Week" />
+            <SidebarLink to="/all-tasks" icon="rectangleStack" label="All Tasks" />
+          </nav>
+
+          <div className="divider my-1.5"></div>
+
+          <div onMouseDown={(e) => e.stopPropagation()}>
+            <SidebarLists />
+          </div>
+
+          <nav
+            aria-label="Account"
+            className="mt-auto flex flex-col gap-1 pt-4"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <SidebarLink to="/settings" icon="cog" label="Settings" />
+            <SidebarButton icon="arrowRightStartOnRectangle" label="Log out" onClick={logout} />
+          </nav>
+        </div>
       </aside>
 
       {/* LEFT RESIZER */}
