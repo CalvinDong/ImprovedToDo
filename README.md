@@ -80,3 +80,28 @@ The API uses these values for CORS and for the OpenIddict redirect and logout
 URI registrations. Replace the example domains with the actual deployment
 domains. Configure the database connection separately as
 `ConnectionStrings__DefaultConnection`; do not commit it.
+
+#### The development account
+
+`admin@test.com` is created only in Development, as its password is public.
+Earlier versions created it in every environment, so check each hosted database
+that one of those versions has run against:
+
+```sql
+SELECT "Id", "Email", "CreatedAt" FROM "AspNetUsers"
+WHERE "NormalizedEmail" = 'ADMIN@TEST.COM';
+```
+
+If it is there, this removes it, its sessions and **all of its tasks and
+lists**. Back up the database first. Access tokens already issued to it can keep
+working for up to 30 minutes.
+
+```sql
+BEGIN;
+DELETE FROM "OpenIddictTokens" WHERE "Subject" IN
+  (SELECT "Id" FROM "AspNetUsers" WHERE "NormalizedEmail" = 'ADMIN@TEST.COM');
+DELETE FROM "OpenIddictAuthorizations" WHERE "Subject" IN
+  (SELECT "Id" FROM "AspNetUsers" WHERE "NormalizedEmail" = 'ADMIN@TEST.COM');
+DELETE FROM "AspNetUsers" WHERE "NormalizedEmail" = 'ADMIN@TEST.COM';
+COMMIT;
+```

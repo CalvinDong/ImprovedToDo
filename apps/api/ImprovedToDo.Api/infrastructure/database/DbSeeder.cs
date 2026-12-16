@@ -19,8 +19,11 @@ public static class DbSeeder
             // Seed OpenIddict clients
             await OpenIddictSeeder.SeedClients(services);
 
-            // Optional: seed users/roles
-            await IdentitySeeder.SeedUsers(services);
+            // The seeded account's password is public, so it's only for development.
+            if (services.GetRequiredService<IHostEnvironment>().IsDevelopment())
+            {
+                await IdentitySeeder.SeedUsers(services);
+            }
 
             logger.LogInformation("Database seeding completed");
         }
