@@ -18,7 +18,9 @@ let server: FakeTaskServer;
 let user: UserEvent;
 
 const sidebar = () => within(screen.getByRole("navigation", { name: "Lists" }));
-const folderToggle = (name: string) => sidebar().getByRole("button", { name });
+// A closed folder holding the open list says so after its name.
+const folderToggle = (name: string) =>
+  sidebar().getByRole("button", { name: new RegExp(`^${name}(, contains the open list)?$`) });
 const folderLists = (name: string) =>
   [...(document.querySelector(`ul[aria-label="${name}"]`)?.querySelectorAll("a") ?? [])].map(
     (link) => link.textContent
@@ -156,6 +158,52 @@ describe("folders in the navigation panel", () => {
 
     expect(sidebar().queryByRole("alertdialog")).toBeNull();
     expect(server.describeLists()).toBe("Errands[Groceries]");
+  });
+});
+
+describe("a closed folder holding the open list", () => {
+  /** What a folder tells screen readers after its name, which goes with its highlight. */
+  const folderNote = (name: string) =>
+    folderToggle(name).textContent?.slice(name.length).replace(/^,\s*/, "") || null;
+
+  it("is marked as holding it, until opened to show the list itself", async () => {
+    const a = server.seedList("Groceries");
+    server.seedFolder("Errands", [a.id]);
+    await open(`/lists/${a.id}`);
+    expect(folderNote("Errands")).toBeNull();
+
+    await user.click(folderToggle("Errands"));
+
+    expect(folderNote("Errands")).toBe("contains the open list");
+
+    await user.click(folderToggle("Errands"));
+
+    expect(folderNote("Errands")).toBeNull();
+    expect(sidebar().getByRole("link", { name: "Groceries" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("isn't marked when the open page is elsewhere, and follows the user between pages", async () => {
+    const a = server.seedList("Groceries");
+    const b = server.seedList("Work");
+    const c = server.seedList("Home");
+    server.seedFolder("Errands", [a.id]);
+    server.seedFolder("Office", [b.id]);
+    localStorage.setItem("closed_list_folders", JSON.stringify(["folder-1", "folder-2"]));
+    await open(`/lists/${c.id}`);
+
+    expect(folderNote("Errands")).toBeNull();
+    expect(folderNote("Office")).toBeNull();
+
+    await goTo(`/lists/${b.id}`);
+    expect(folderNote("Errands")).toBeNull();
+    expect(folderNote("Office")).toBe("contains the open list");
+
+    await goTo(`/lists/${a.id}`);
+    expect(folderNote("Errands")).toBe("contains the open list");
+    expect(folderNote("Office")).toBeNull();
+
+    await goTo("/all-tasks");
+    expect(folderNote("Errands")).toBeNull();
   });
 });
 

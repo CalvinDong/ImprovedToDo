@@ -70,6 +70,9 @@ export function SidebarFolder({
   // as the field goes away doesn't settle it again.
   const isRenameSettledRef = useRef(false);
   const listsId = `folder-${folder.id}-lists`;
+  // A closed folder stands in for the open list hidden inside it, so it takes
+  // the open page's highlight until it is opened.
+  const holdsOpenList = !isOpen && lists.some(({ id }) => id === openList?.params.listId);
 
   useEffect(() => {
     if (mode !== "menu") return;
@@ -107,7 +110,11 @@ export function SidebarFolder({
 
   return (
     <li className={isDragSource ? "opacity-60" : ""}>
-      <div className="group relative flex items-center rounded-md transition-colors hover:bg-base-200">
+      <div
+        className={`group relative flex items-center rounded-md transition-colors ${
+          holdsOpenList ? "bg-primary/10 font-semibold text-primary" : "hover:bg-base-200"
+        }`}
+      >
         {isRenaming ? (
           <label className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-sm">
             <SidebarIconSlot icon="folderOpen" />
@@ -144,11 +151,16 @@ export function SidebarFolder({
               viewBox="0 0 24 24"
               strokeWidth={2}
               stroke="currentColor"
-              className={`size-3.5 shrink-0 text-base-content/50 transition-transform ${isOpen ? "rotate-90" : ""}`}
+              className={`size-3.5 shrink-0 transition-transform ${isOpen ? "rotate-90" : ""} ${
+                holdsOpenList ? "" : "text-base-content/50"
+              }`}
               aria-hidden="true"
             >
               <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
             </svg>
+            {/* Part of its name while it applies. Not a description, since dnd-kit
+                gives the button its own one, for how to drag it. */}
+            {holdsOpenList && <span className="sr-only">, contains the open list</span>}
           </button>
         )}
 
