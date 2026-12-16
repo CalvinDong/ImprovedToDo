@@ -21,7 +21,7 @@ builder.Services
     .AddDatabase(builder.Configuration)
     .AddAuthorization()
     .AddIdentityServices()
-    .AddOpenIddictServices()
+    .AddOpenIddictServices(builder.Configuration, builder.Environment)
     .AddValidation()
     .AddSwaggerDocs()
     .RegisterModules()

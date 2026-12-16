@@ -81,6 +81,50 @@ URI registrations. Replace the example domains with the actual deployment
 domains. Configure the database connection separately as
 `ConnectionStrings__DefaultConnection`; do not commit it.
 
+#### Token certificates
+
+Outside Development the API signs and encrypts its tokens with two certificates
+of its own, and won't start without them. They are unrelated to HTTPS. Make them
+once, somewhere outside the repository:
+
+```bash
+umask 077
+mkdir -p ~/theweek-certificates && cd ~/theweek-certificates
+export CERT_PASSWORD="$(openssl rand -hex 24)"
+
+openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 730 \
+  -subj "/CN=theweek.today token signing" \
+  -addext "keyUsage=critical,digitalSignature" \
+  -keyout signing.key -out signing.crt
+openssl pkcs12 -export -inkey signing.key -in signing.crt \
+  -passout env:CERT_PASSWORD -out signing.pfx
+openssl base64 -A -in signing.pfx -out signing.txt
+
+openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 730 \
+  -subj "/CN=theweek.today token encryption" \
+  -addext "keyUsage=critical,keyEncipherment" \
+  -keyout encryption.key -out encryption.crt
+openssl pkcs12 -export -inkey encryption.key -in encryption.crt \
+  -passout env:CERT_PASSWORD -out encryption.pfx
+openssl base64 -A -in encryption.pfx -out encryption.txt
+
+printf '%s' "$CERT_PASSWORD" > password.txt
+```
+
+Set these as Azure App Service settings, or as Key Vault references:
+
+```text
+OpenIddict__SigningCertificate__Base64=<contents of signing.txt>
+OpenIddict__SigningCertificate__Password=<contents of password.txt>
+OpenIddict__EncryptionCertificate__Base64=<contents of encryption.txt>
+OpenIddict__EncryptionCertificate__Password=<contents of password.txt>
+```
+
+Every instance needs the same two certificates. Keep the files somewhere safe,
+then delete the local copies, and never commit them or their password. They last
+two years, and the API refuses to start once either has expired, so replace them
+before then. Replacing them makes everyone sign in again.
+
 #### The development account
 
 `admin@test.com` is created only in Development, as its password is public.
