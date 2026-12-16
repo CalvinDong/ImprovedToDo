@@ -39,6 +39,15 @@ export function buildTree({ folders, lists }: ListsDto): TreeItem[] {
   });
 }
 
+/**
+ * Drop targets for the end of a place rather than an item: below everything at
+ * the top level, or below a folder's lists. Without the first, nothing could be
+ * put after an open folder that comes last.
+ */
+export const END_OF_TOP_LEVEL = "end:top";
+export const endOfFolder = (folderId: string) => `end:${folderId}`;
+const END_PREFIX = "end:";
+
 const itemId = (item: TreeItem) => (item.kind === "folder" ? item.folder.id : item.list.id);
 
 /** The ids and ranks of the items in a folder, or at the top level when folderId is null, in order. */
@@ -113,6 +122,18 @@ export function resolveDrop(
   isOpen: (folderId: string) => boolean = () => true
 ): DropAction | null {
   if (dragged.id === targetId) return null;
+
+  if (targetId.startsWith(END_PREFIX)) {
+    const folderId = targetId === END_OF_TOP_LEVEL ? null : targetId.slice(END_PREFIX.length);
+    // Folders can't go inside folders.
+    if (dragged.kind === "folder" && folderId !== null) return null;
+    // Already last there: nothing to do.
+    if (itemsIn(tree, folderId).at(-1)?.id === dragged.id) return null;
+    const beforeId = itemsIn(tree, folderId).filter(({ id }) => id !== dragged.id).at(-1)?.id ?? null;
+    return dragged.kind === "folder"
+      ? { kind: "moveFolder", folderId: dragged.id, beforeId, afterId: null }
+      : { kind: "moveList", listId: dragged.id, folderId, beforeId, afterId: null };
+  }
 
   const targetFolder = tree.find((item) => item.kind === "folder" && item.folder.id === targetId);
   const targetListFolder = folderOf(tree, targetId);

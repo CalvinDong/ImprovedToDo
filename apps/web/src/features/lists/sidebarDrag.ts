@@ -62,3 +62,18 @@ export function useTreeItemDrag(id: string, kind: "list" | "folder", folderId: s
 
   return { ref, isDragSource, zone: intent?.targetId === id ? intent.zone : null };
 }
+
+/**
+ * Makes the end of a place something to drop on, though not to drag.
+ *
+ * @param id END_OF_TOP_LEVEL, or endOfFolder for a folder's end
+ * @param acceptsFolders False at a folder's end, as folders can't go in folders
+ */
+export function useEndDrop(id: string, acceptsFolders: boolean) {
+  const { ref } = useDroppable({
+    id,
+    accept: (source) => acceptsFolders || source.type !== "folder",
+  });
+  const intent = useContext(DropIntentContext);
+  return { ref, isTarget: intent?.targetId === id };
+}

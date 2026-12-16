@@ -4,6 +4,8 @@ import type { ListFolderDto, TodoListDto } from "@todo/contracts";
 import { SidebarIconSlot, SidebarLink } from "../../layouts/SidebarLink";
 import DropIndicator from "./DropIndicator";
 import NewListField from "./NewListField";
+import EndDropZone from "./EndDropZone";
+import { endOfFolder } from "./model/listTree";
 import { LIST_NAME_MAX_LENGTH } from "./listRules";
 import { useTreeItemDrag } from "./sidebarDrag";
 import { useDeleteFolderMutation, useRenameFolderMutation } from "./useListMutations";
@@ -246,7 +248,10 @@ export function SidebarFolder({
           ))}
         {isOpen && (
           <li>
-            <NewListField folderId={folder.id} label={`New list in ${folder.name}`} />
+            {/* Dropping here puts a list last in the folder. */}
+            <EndDropZone id={endOfFolder(folder.id)} acceptsFolders={false}>
+              <NewListField folderId={folder.id} label={`New list in ${folder.name}`} />
+            </EndDropZone>
           </li>
         )}
       </ul>

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ListsDto } from "@todo/contracts";
-import { applyDrop, buildTree, canDropInto, getDropZone, moveToEnd, resolveDrop, type TreeItem } from "./listTree";
+import {
+  applyDrop,
+  buildTree,
+  canDropInto,
+  END_OF_TOP_LEVEL,
+  endOfFolder,
+  getDropZone,
+  moveToEnd,
+  resolveDrop,
+  type TreeItem,
+} from "./listTree";
 
 // The panel used throughout: A, Folder F [B, C], D, Folder G [E]
 // Ranks are given out of order to check the tree sorts them, capitals first.
@@ -241,5 +251,46 @@ describe("moveToEnd", () => {
     expect(moveToEnd(tree, "C", "F")).toEqual({
       kind: "moveList", listId: "C", folderId: "F", beforeId: "B", afterId: null,
     });
+  });
+});
+
+describe("dropping at the end of a place", () => {
+  // The panel ends with folder G, so only these targets reach the space after it.
+  it("puts a list last at the top level, after a folder that comes last, from anywhere", () => {
+    expect(resolveDrop(tree, list("A"), END_OF_TOP_LEVEL, "before")).toEqual({
+      kind: "moveList", listId: "A", folderId: null, beforeId: "G", afterId: null,
+    });
+    expect(resolveDrop(tree, list("E"), END_OF_TOP_LEVEL, "after")).toEqual({
+      kind: "moveList", listId: "E", folderId: null, beforeId: "G", afterId: null,
+    });
+    const action = resolveDrop(tree, list("B"), END_OF_TOP_LEVEL, "before")!;
+    expect(describeTree(buildTree(applyDrop(data, action, { removeEmptyFolders: true })))).toBe(
+      "A, F[C], D, G[E], B"
+    );
+  });
+
+  it("puts a folder last at the top level", () => {
+    expect(resolveDrop(tree, folder("F"), END_OF_TOP_LEVEL, "before")).toEqual({
+      kind: "moveFolder", folderId: "F", beforeId: "G", afterId: null,
+    });
+  });
+
+  it("puts a list last in a folder", () => {
+    expect(resolveDrop(tree, list("A"), endOfFolder("F"), "before")).toEqual({
+      kind: "moveList", listId: "A", folderId: "F", beforeId: "C", afterId: null,
+    });
+    // Into a folder from another, which leaves the first empty.
+    expect(resolveDrop(tree, list("E"), endOfFolder("F"), "after")).toEqual({
+      kind: "moveList", listId: "E", folderId: "F", beforeId: "C", afterId: null,
+    });
+  });
+
+  it("doesn't put a folder at the end of a folder", () => {
+    expect(resolveDrop(tree, folder("G"), endOfFolder("F"), "before")).toBeNull();
+  });
+
+  it("does nothing for an item that is already last there", () => {
+    expect(resolveDrop(tree, folder("G"), END_OF_TOP_LEVEL, "before")).toBeNull();
+    expect(resolveDrop(tree, list("C"), endOfFolder("F"), "before")).toBeNull();
   });
 });

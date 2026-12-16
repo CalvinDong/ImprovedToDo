@@ -5,7 +5,8 @@ import { settingsQueryOptions } from "../settings/settingsApi";
 import { listsQueryOptions } from "./listApi";
 import { useDropMutation } from "./useListMutations";
 import NewListField from "./NewListField";
-import { buildTree, canDropInto, getDropZone, resolveDrop } from "./model/listTree";
+import { buildTree, canDropInto, END_OF_TOP_LEVEL, getDropZone, resolveDrop } from "./model/listTree";
+import EndDropZone from "./EndDropZone";
 import { DropIntentContext, type DropIntent } from "./sidebarDrag";
 import { SidebarFolder, SidebarListItem } from "./SidebarFolder";
 
@@ -148,6 +149,12 @@ export default function SidebarLists() {
               )
             )}
           </ul>
+
+          {/* Below everything, so an item can go last even after an open folder.
+              The space under the field counts too, as a bigger place to aim. */}
+          <EndDropZone id={END_OF_TOP_LEVEL} acceptsFolders className="mt-1 pb-6">
+            <NewListField label="New list name" />
+          </EndDropZone>
         </DropIntentContext.Provider>
       </DragDropProvider>
 
@@ -156,10 +163,6 @@ export default function SidebarLists() {
           That could not be moved. Its previous place has been restored.
         </p>
       )}
-
-      <div className="mt-1">
-        <NewListField label="New list name" />
-      </div>
     </nav>
   );
 }
