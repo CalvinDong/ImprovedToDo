@@ -56,9 +56,11 @@ public static class ListTree
         return ranks;
     }
 
-    public static async Task<string> RankAtEndOfTopLevel(AppDbContext context, string userId, CancellationToken ct)
+    /// <summary>The rank for an item placed last in a folder, or at the top level when folderId is null.</summary>
+    public static async Task<string> RankAtEndOf(
+        AppDbContext context, Guid? folderId, string userId, CancellationToken ct)
     {
-        var ranks = await RanksIn(context, null, userId, ct);
+        var ranks = await RanksIn(context, folderId, userId, ct);
         return LexoRankCalculator.Between(ranks.Values.Max(StringComparer.Ordinal), null);
     }
 

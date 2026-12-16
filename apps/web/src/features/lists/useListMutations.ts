@@ -26,7 +26,8 @@ export function useCreateListMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (name: string) => createList({ name }),
+    mutationFn: ({ name, folderId = null }: { name: string; folderId?: string | null }) =>
+      createList({ name, folderId }),
     onSuccess: (list) => {
       queryClient.setQueryData<ListsDto>(listsKey, (old) =>
         old ? { ...old, lists: [...old.lists, list] } : old

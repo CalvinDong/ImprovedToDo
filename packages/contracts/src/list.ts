@@ -22,9 +22,10 @@ export interface ListsDto {
   lists: TodoListDto[]
 }
 
-/** A new list always goes last, outside any folder. */
+/** A new list goes last in its folder, or at the top level when folderId is left out. */
 export interface CreateListRequest {
   name: string
+  folderId?: string | null
 }
 
 /** Fields that are left out keep their current value. */

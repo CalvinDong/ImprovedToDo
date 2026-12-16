@@ -278,6 +278,37 @@ public sealed class ListFolderTests : IAsyncLifetime
         Assert.Equal("", await Tree());
     }
 
+    [Fact]
+    public async Task ANewListMadeInAFolder_GoesLastInIt_LeavingEverythingElseInPlace()
+    {
+        var (a, b, _) = await SeedLists("A", "B", "C");
+        var folder = FolderId(await Group(target: a, list: b, name: "F"), "F");
+
+        var made = await _lists.CreateList(new() { Name = " New ", FolderId = folder }, "user-1", default);
+
+        Assert.Equal(folder, made.FolderId);
+        Assert.Equal("New", made.Name);
+        Assert.Equal("F[A, B, New], C", await Tree());
+    }
+
+    [Fact]
+    public async Task ANewListMadeInAFolder_OfAnotherUser_OrNoneAtAll_IsNotFoundAndNotMade()
+    {
+        var t1 = await _lists.CreateList(new() { Name = "T1" }, "intruder", default);
+        var t2 = await _lists.CreateList(new() { Name = "T2" }, "intruder", default);
+        var theirs = (await _folders.CreateFolder(
+            new() { Name = "Theirs", TargetListId = t1.Id, ListId = t2.Id }, "intruder", default)).Folders[0].Id;
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => _lists.CreateList(new() { Name = "Sneaky", FolderId = theirs }, "user-1", default));
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => _lists.CreateList(new() { Name = "Lost", FolderId = Guid.NewGuid() }, "user-1", default));
+
+        _database.Context.ChangeTracker.Clear();
+        Assert.Equal("", await Tree());
+        Assert.Equal("Theirs[T1, T2]", await Tree("intruder"));
+    }
+
     private async Task<ListsResponse> Group(Guid target, Guid list, string name) =>
         await _folders.CreateFolder(new() { Name = name, TargetListId = target, ListId = list }, "user-1", default);
 

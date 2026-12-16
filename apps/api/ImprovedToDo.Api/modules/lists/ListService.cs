@@ -18,11 +18,16 @@ public class ListService : IListService
 
     public async Task<ListResponse> CreateList(CreateListRequest request, string userId, CancellationToken ct)
     {
+        if (request.FolderId is not null &&
+            !await _context.ListFolders.AnyAsync(x => x.Id == request.FolderId && x.UserId == userId, ct))
+            throw new NotFoundException("Folder not found.");
+
         var list = new TodoList
         {
             Id = Guid.NewGuid(),
             Name = request.Name.Trim(),
-            LexoRank = await ListTree.RankAtEndOfTopLevel(_context, userId, ct),
+            LexoRank = await ListTree.RankAtEndOf(_context, request.FolderId, userId, ct),
+            FolderId = request.FolderId,
             UserId = userId
         };
 

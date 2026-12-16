@@ -2,10 +2,11 @@ using FluentValidation;
 
 namespace Api.Dtos.Lists;
 
-/// <summary>A new list always goes last among the user's lists.</summary>
+/// <summary>A new list goes last in its folder, or at the top level when FolderId is null.</summary>
 public sealed class CreateListRequest
 {
     public string Name { get; set; } = "";
+    public Guid? FolderId { get; set; }
 }
 
 /// <summary>Fields that are left out keep their current value.</summary>

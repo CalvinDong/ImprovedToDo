@@ -3,6 +3,7 @@ import { useMatch, useNavigate } from "react-router-dom";
 import type { ListFolderDto, TodoListDto } from "@todo/contracts";
 import { SidebarIconSlot, SidebarLink } from "../../layouts/SidebarLink";
 import DropIndicator from "./DropIndicator";
+import NewListField from "./NewListField";
 import { LIST_NAME_MAX_LENGTH } from "./listRules";
 import { useTreeItemDrag } from "./sidebarDrag";
 import { useDeleteFolderMutation, useRenameFolderMutation } from "./useListMutations";
@@ -243,6 +244,11 @@ export function SidebarFolder({
               <SidebarListItem list={list} folderId={folder.id} onLinkClick={onLinkClick} />
             </li>
           ))}
+        {isOpen && (
+          <li>
+            <NewListField folderId={folder.id} label={`New list in ${folder.name}`} />
+          </li>
+        )}
       </ul>
     </li>
   );

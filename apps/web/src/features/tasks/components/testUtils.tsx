@@ -199,7 +199,9 @@ export class FakeTaskServer {
       if (this.failLists) return new Response(null, { status: 500 });
       const body = JSON.parse(String(init.body)) as CreateListRequest;
       if (!body.name.trim()) return new Response(null, { status: 400 });
-      return Response.json(this.seedList(body.name.trim()), { status: 201 });
+      const folderId = body.folderId ?? null;
+      if (folderId && !this.folders.some((f) => f.id === folderId)) return new Response(null, { status: 404 });
+      return Response.json(this.seedList(body.name.trim(), folderId), { status: 201 });
     }
 
     if (request === "POST https://api.test/folders") {

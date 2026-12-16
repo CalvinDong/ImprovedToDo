@@ -159,6 +159,66 @@ describe("folders in the navigation panel", () => {
   });
 });
 
+describe("making a list in a folder", () => {
+  const field = (folder: string) =>
+    sidebar().getByRole<HTMLInputElement>("textbox", { name: `New list in ${folder}` });
+
+  it("puts it last in that folder and opens it, ready for another", async () => {
+    const a = server.seedList("Groceries");
+    server.seedFolder("Errands", [a.id]);
+    server.seedList("Home");
+    await open("/all-tasks");
+
+    expect(field("Errands").placeholder).toBe("New list");
+    await user.type(field("Errands"), "  Pharmacy {Enter}");
+
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Pharmacy"));
+    expect(shownPanel()).toBe("Errands[Groceries, Pharmacy], Home");
+    expect(server.describeLists()).toBe("Errands[Groceries, Pharmacy], Home");
+    expect(field("Errands").value).toBe("");
+  });
+
+  it("makes nothing from a blank name, and Escape clears what was typed", async () => {
+    const a = server.seedList("Groceries");
+    server.seedFolder("Errands", [a.id]);
+    await open("/all-tasks");
+
+    await user.type(field("Errands"), "   {Enter}");
+    await user.type(field("Errands"), "Pharmacy{Escape}");
+
+    expect(field("Errands").value).toBe("");
+    expect(server.describeLists()).toBe("Errands[Groceries]");
+  });
+
+  it("says so, and adds nothing, when the list could not be made", async () => {
+    const a = server.seedList("Groceries");
+    server.seedFolder("Errands", [a.id]);
+    await open("/all-tasks");
+    server.failLists = true;
+
+    await user.type(field("Errands"), "Pharmacy{Enter}");
+
+    expect((await sidebar().findByRole("alert")).textContent).toMatch(/could not be created/);
+    expect(shownPanel()).toBe("Errands[Groceries]");
+  });
+
+  it("is offered in each open folder only, apart from the one at the top level", async () => {
+    const a = server.seedList("Groceries");
+    const b = server.seedList("Work");
+    server.seedFolder("Errands", [a.id]);
+    server.seedFolder("Office", [b.id]);
+    await open("/all-tasks");
+
+    await user.click(folderToggle("Office"));
+
+    expect(field("Errands")).toBeTruthy();
+    expect(sidebar().queryByRole("textbox", { name: "New list in Office" })).toBeNull();
+    // The top-level field still makes lists outside folders.
+    await user.type(sidebar().getByRole("textbox", { name: "New list name" }), "Home{Enter}");
+    await waitFor(() => expect(server.describeLists()).toBe("Errands[Groceries], Office[Work], Home"));
+  });
+});
+
 describe("moving a list from its page", () => {
   it("puts it last in the chosen folder, then out of folders, removing the folder left empty", async () => {
     const a = server.seedList("Groceries");

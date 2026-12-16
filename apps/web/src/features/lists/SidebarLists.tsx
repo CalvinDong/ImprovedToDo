@@ -1,12 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { DragDropProvider, type DragDropEvents } from "@dnd-kit/react";
 import { settingsQueryOptions } from "../settings/settingsApi";
 import { listsQueryOptions } from "./listApi";
-import { useCreateListMutation, useDropMutation } from "./useListMutations";
-import { LIST_NAME_MAX_LENGTH } from "./listRules";
-import { SidebarIconSlot } from "../../layouts/SidebarLink";
+import { useDropMutation } from "./useListMutations";
+import NewListField from "./NewListField";
 import { buildTree, canDropInto, getDropZone, resolveDrop } from "./model/listTree";
 import { DropIntentContext, type DropIntent } from "./sidebarDrag";
 import { SidebarFolder, SidebarListItem } from "./SidebarFolder";
@@ -29,13 +27,10 @@ function readClosedFolders(): Set<string> {
  * into, out of and between folders.
  */
 export default function SidebarLists() {
-  const navigate = useNavigate();
   const { data, isError } = useQuery(listsQueryOptions);
   const { data: settings } = useQuery(settingsQueryOptions);
   const tree = useMemo(() => (data ? buildTree(data) : []), [data]);
-  const createListMutation = useCreateListMutation();
   const dropMutation = useDropMutation();
-  const [newName, setNewName] = useState("");
   // Remembered, so folders stay as the user left them.
   const [closedFolders, setClosedFolders] = useState(readClosedFolders);
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
@@ -44,15 +39,6 @@ export default function SidebarLists() {
   // A drag ends with a click on whatever is under the pointer, which mustn't
   // open a list or a folder.
   const isDraggingRef = useRef(false);
-
-  function addList() {
-    const name = newName.trim();
-    if (!name) return;
-    createListMutation.mutate(name, {
-      onSuccess: (list) => navigate(`/lists/${list.id}`),
-    });
-    setNewName("");
-  }
 
   function toggleFolder(folderId: string) {
     if (isDraggingRef.current) return;
@@ -171,41 +157,9 @@ export default function SidebarLists() {
         </p>
       )}
 
-      {/* Plain like "Add a subtask" in the task panel rather than a boxed input,
-          and always there, so there is nothing to open first. Unshaded, so the
-          only shaded row is the list being shown; it brightens on hover instead. */}
-      {/* The "+" sits in the icon column, so the name lines up with the lists'. */}
-      <label className="group mt-1 flex cursor-text items-center gap-3 px-3 py-2 text-sm">
-        <span className="text-base-content/40 transition-colors group-hover:text-base-content/70">
-          <SidebarIconSlot icon="plus" />
-        </span>
-        <input
-          type="text"
-          className="min-w-0 flex-1 bg-transparent p-0 outline-none placeholder:text-base-content/50
-                     group-hover:placeholder:text-base-content/75"
-          placeholder="New list"
-          aria-label="New list name"
-          maxLength={LIST_NAME_MAX_LENGTH}
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              addList();
-            }
-            if (e.key === "Escape") {
-              setNewName("");
-              e.currentTarget.blur();
-            }
-          }}
-        />
-      </label>
-
-      {createListMutation.isError && (
-        <p role="alert" className="mt-1 text-sm text-error">
-          The list could not be created. Please try again.
-        </p>
-      )}
+      <div className="mt-1">
+        <NewListField label="New list name" />
+      </div>
     </nav>
   );
 }
