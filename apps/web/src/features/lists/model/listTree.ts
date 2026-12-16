@@ -244,3 +244,14 @@ export function moveToEnd(tree: TreeItem[], listId: string, folderId: string | n
   const others = itemsIn(tree, folderId).filter(({ id }) => id !== listId);
   return { kind: "moveList", listId, folderId, beforeId: others.at(-1)?.id ?? null, afterId: null };
 }
+
+/**
+ * Where a list is, as shown on its tasks: "Folder / List", or just the list's
+ * name outside folders. Null when there is no such list.
+ */
+export function listLabel(data: ListsDto, listId: string | null | undefined): string | null {
+  const list = listId ? data.lists.find(({ id }) => id === listId) : undefined;
+  if (!list) return null;
+  const folder = list.folderId ? data.folders.find(({ id }) => id === list.folderId) : undefined;
+  return folder ? `${folder.name} / ${list.name}` : list.name;
+}

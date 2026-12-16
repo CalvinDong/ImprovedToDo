@@ -7,6 +7,7 @@ import {
   END_OF_TOP_LEVEL,
   endOfFolder,
   getDropZone,
+  listLabel,
   moveToEnd,
   resolveDrop,
   type TreeItem,
@@ -292,5 +293,18 @@ describe("dropping at the end of a place", () => {
   it("does nothing for an item that is already last there", () => {
     expect(resolveDrop(tree, folder("G"), END_OF_TOP_LEVEL, "before")).toBeNull();
     expect(resolveDrop(tree, list("C"), endOfFolder("F"), "before")).toBeNull();
+  });
+});
+
+describe("listLabel", () => {
+  it("names a list with its folder, or alone outside folders", () => {
+    expect(listLabel(data, "B")).toBe("F / B");
+    expect(listLabel(data, "A")).toBe("A");
+  });
+
+  it("has nothing for a task in no list, or a list that is gone", () => {
+    expect(listLabel(data, null)).toBeNull();
+    expect(listLabel(data, undefined)).toBeNull();
+    expect(listLabel(data, "missing")).toBeNull();
   });
 });

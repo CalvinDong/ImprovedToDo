@@ -113,6 +113,8 @@ const TaskList = ({ list, todoListId, title = "All Tasks", heading }: Props) => 
     const listProps = {
         order: "all" as const,
         allTasks,
+        // A list's own page shows only its tasks, so there is nothing to tell apart.
+        showList: !todoListId,
         today,
         isSortable: sort.field === "default",
         onMove: reorderTaskMutation.mutate,
