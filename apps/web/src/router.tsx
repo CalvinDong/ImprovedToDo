@@ -6,6 +6,8 @@ import WeekPage from "./pages/weekPage";
 import SettingsPage from "./pages/settingsPage";
 import ListPage from "./pages/listPage";
 import ProfilePage from "./pages/profilePage";
+import NotFoundPage from "./pages/notFoundPage";
+import RouteErrorPage from "./pages/routeErrorPage";
 import LogoutPage from "./pages/logoutPage";
 import LoginPage from "./pages/loginPage";
 import AuthCallbackPage from "./features/auth/authCallbackPage";
@@ -18,6 +20,7 @@ import LandingPage from "./pages/landingPage";
 export const router = createBrowserRouter([
   {
     path: "/",
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <LandingPage />},
       { path: "auth/callback", element: <AuthCallbackPage />},
@@ -27,6 +30,7 @@ export const router = createBrowserRouter([
   {
     path: "/",
     element: <RootLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: "logout-page", element: <LogoutPage /> },
     ],
@@ -36,6 +40,7 @@ export const router = createBrowserRouter([
     // RootLayout's outlet context.
     path: "/",
     element: <AuthRoute />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         element: <RootLayout />,
@@ -46,6 +51,8 @@ export const router = createBrowserRouter([
           { path: "lists/:listId", element: <ListPage /> },
           { path: "settings", element: <SettingsPage /> },
           { path: "profile", element: <ProfilePage /> },
+          // Any other address, shown beside the navigation panel.
+          { path: "*", element: <NotFoundPage /> },
           //{ path: "app/tasks", element: <TasksPage /> },
         ],
       },

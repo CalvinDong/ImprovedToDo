@@ -1,6 +1,7 @@
-import { useNavigate, useOutletContext, useParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import TaskList from "../features/tasks/components/TaskList/TaskList";
+import ErrorPage from "../features/errors/ErrorPage";
 import TaskListSkeleton from "../features/tasks/components/TaskListSkeleton";
 import ListHeading from "../features/lists/ListHeading";
 import { listsQueryOptions } from "../features/lists/listApi";
@@ -46,10 +47,21 @@ function ListPageContent({ listId }: { listId: string }) {
     content = <div role="alert">Your lists could not be loaded.</div>;
   } else if (!list) {
     content = (
-      <div className="flex flex-col gap-3">
-        <h1 className="text-4xl font-bold">List not found</h1>
-        <p className="text-base-content/70">This list doesn't exist, or has been deleted.</p>
-      </div>
+      <ErrorPage
+        title="List not found"
+        message="This list doesn't exist, or has been deleted."
+        // The same choices as Page not found.
+        actions={
+          <>
+            <Link to="/the-week" className="btn btn-primary btn-sm">
+              Go to The Week
+            </Link>
+            <button type="button" className="btn btn-sm" onClick={() => navigate(-1)}>
+              Go back
+            </button>
+          </>
+        }
+      />
     );
   } else {
     content = (
