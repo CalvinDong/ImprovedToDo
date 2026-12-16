@@ -38,6 +38,12 @@ public class SettingsService : ISettingsService
         if (request.CompleteSubtasksWithTask.HasValue)
             settings.CompleteSubtasksWithTask = request.CompleteSubtasksWithTask.Value;
 
+        if (request.RemoveEmptyFolders.HasValue)
+            settings.RemoveEmptyFolders = request.RemoveEmptyFolders.Value;
+
+        if (request.DeleteListsWithFolder.HasValue)
+            settings.DeleteListsWithFolder = request.DeleteListsWithFolder.Value;
+
         try
         {
             await _context.SaveChangesAsync(ct);

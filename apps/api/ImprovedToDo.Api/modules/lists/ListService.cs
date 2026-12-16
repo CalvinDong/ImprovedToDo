@@ -2,8 +2,8 @@ using Api.Dtos.Lists;
 using Api.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
-// A user's own lists of tasks. A task belongs to at most one list; one in no list
-// only appears in All Tasks and The Week.
+// A user's own lists of tasks, which can be grouped into folders. A task belongs
+// to at most one list; one in no list only appears in All Tasks and The Week.
 public class ListService : IListService
 {
     private readonly AppDbContext _context;
@@ -13,33 +13,16 @@ public class ListService : IListService
         _context = context;
     }
 
-    public async Task<IEnumerable<ListResponse>> GetLists(string userId, CancellationToken ct)
-    {
-        var lists = await _context.TodoLists
-            .AsNoTracking()
-            .Where(x => x.UserId == userId)
-            .ToListAsync(ct);
-
-        // Sorted here so lists made at the same moment keep a stable order.
-        return lists
-            .OrderBy(x => x.Order)
-            .ThenBy(x => x.Name, StringComparer.Ordinal)
-            .Select(ListResponse.FromEntity)
-            .ToList();
-    }
+    public Task<ListsResponse> GetLists(string userId, CancellationToken ct) =>
+        ListTree.Load(_context, userId, ct);
 
     public async Task<ListResponse> CreateList(CreateListRequest request, string userId, CancellationToken ct)
     {
-        var lastOrder = await _context.TodoLists
-            .Where(x => x.UserId == userId)
-            .Select(x => (int?)x.Order)
-            .MaxAsync(ct);
-
         var list = new TodoList
         {
             Id = Guid.NewGuid(),
             Name = request.Name.Trim(),
-            Order = (lastOrder ?? -1) + 1,
+            LexoRank = await ListTree.RankAtEndOfTopLevel(_context, userId, ct),
             UserId = userId
         };
 
@@ -76,9 +59,43 @@ public class ListService : IListService
         return ListResponse.FromEntity(list);
     }
 
+    public async Task<ListsResponse> UpdateListPosition(
+        UpdateListPositionRequest request, Guid id, string userId, CancellationToken ct)
+    {
+        var list = await FindList(id, userId, ct);
+
+        if (request.FolderId is not null &&
+            !await _context.ListFolders.AnyAsync(x => x.Id == request.FolderId && x.UserId == userId, ct))
+            throw new NotFoundException("Folder not found.");
+
+        var ranks = await ListTree.RanksIn(_context, request.FolderId, userId, ct);
+        var rank = ListTree.RankBetween(ranks, id, request.BeforeId, request.AfterId);
+
+        var previousFolderId = list.FolderId;
+        list.FolderId = request.FolderId;
+        list.LexoRank = rank;
+
+        if (previousFolderId is not null && previousFolderId != request.FolderId)
+            await ListTree.RemoveFolderIfEmpty(_context, previousFolderId.Value, id, userId, ct);
+
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("The list was modified by another request.");
+        }
+
+        return await ListTree.Load(_context, userId, ct);
+    }
+
     public async Task DeleteList(Guid id, string userId, CancellationToken ct)
     {
         var list = await FindList(id, userId, ct);
+
+        if (list.FolderId is not null)
+            await ListTree.RemoveFolderIfEmpty(_context, list.FolderId.Value, id, userId, ct);
 
         // Loaded so the tasks go with the list even where the database itself
         // doesn't cascade the delete.

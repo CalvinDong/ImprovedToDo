@@ -14,6 +14,17 @@ public sealed class UpdateListRequest
     public string? Name { get; set; }
 }
 
+/// <summary>
+/// Where a list goes: into a folder, or to the top level when FolderId is null,
+/// between the items there it goes after and before. Null when it goes first or last.
+/// </summary>
+public sealed class UpdateListPositionRequest
+{
+    public Guid? FolderId { get; init; }
+    public Guid? BeforeId { get; init; }
+    public Guid? AfterId { get; init; }
+}
+
 public static class ListRules
 {
     public const int MaxNameLength = 100;

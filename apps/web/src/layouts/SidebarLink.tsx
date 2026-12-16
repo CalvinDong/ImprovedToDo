@@ -14,6 +14,11 @@ const SIDEBAR_ICONS = {
   arrowRightStartOnRectangle:
     "M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9",
   plus: "M12 4.5v15m7.5-7.5h-15",
+  folder:
+    "M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z",
+  folderOpen:
+    "M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 0 0-1.883 2.542l.857 6a2.25 2.25 0 0 0 2.227 1.932H19.05a2.25 2.25 0 0 0 2.227-1.932l.857-6a2.25 2.25 0 0 0-1.883-2.542m-16.5 0V6A2.25 2.25 0 0 1 6 3.75h3.879a1.5 1.5 0 0 1 1.06.44l2.122 2.12a1.5 1.5 0 0 0 1.06.44H18A2.25 2.25 0 0 1 20.25 9v.776",
+  chevronRight: "m8.25 4.5 7.5 7.5-7.5 7.5",
 } as const;
 
 export type SidebarIcon = keyof typeof SIDEBAR_ICONS;
@@ -50,13 +55,23 @@ interface LinkProps {
   to: string;
   icon: SidebarIcon;
   label: string;
+  /** For a link that can be dragged, which needs its element */
+  linkRef?: (element: HTMLAnchorElement | null) => void;
+  onClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }
 
 /** A page in the navigation panel, highlighted while it is open. */
-export function SidebarLink({ to, icon, label }: LinkProps) {
+export function SidebarLink({ to, icon, label, linkRef, onClick }: LinkProps) {
   return (
     <NavLink
+      ref={linkRef}
+      // Said outright, so that being draggable doesn't make it read as a button.
+      role={linkRef ? "link" : undefined}
+      // Otherwise the browser drags the link's address itself, which cancels
+      // the pointer before our drag can start.
+      draggable={linkRef ? false : undefined}
       to={to}
+      onClick={onClick}
       className={({ isActive }) =>
         `${SIDEBAR_ITEM_CLASSES} focus-visible:outline-2 focus-visible:outline-primary ${
           isActive ? ACTIVE_CLASSES : IDLE_CLASSES

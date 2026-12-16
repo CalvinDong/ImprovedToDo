@@ -8,11 +8,13 @@ public sealed class ListServiceTests : IAsyncLifetime
 {
     private readonly TestDatabase _database = new();
     private ListService _service = null!;
+    private FolderService _folders = null!;
 
     public async Task InitializeAsync()
     {
         await _database.InitializeAsync();
         _service = new ListService(_database.Context);
+        _folders = new FolderService(_database.Context);
         await EnsureUserExists("user-1");
         await EnsureUserExists("intruder");
     }
@@ -40,18 +42,33 @@ public sealed class ListServiceTests : IAsyncLifetime
 
         var lists = await _service.GetLists("user-1", default);
 
-        Assert.Equal(["Work", "Groceries", "Home"], lists.Select(x => x.Name));
+        Assert.Equal(["Work", "Groceries", "Home"], lists.Lists.Select(x => x.Name));
     }
 
     [Fact]
-    public async Task NewList_GoesLastEvenWhenAnotherUserHasMoreLists()
+    public async Task NewList_GoesAfterTheLastFolderOrListAtTheTopLevel_AndOutsideFolders()
     {
+        var a = await _service.CreateList(new CreateListRequest { Name = "A" }, "user-1", default);
+        var b = await _service.CreateList(new CreateListRequest { Name = "B" }, "user-1", default);
+        await _folders.CreateFolder(new CreateFolderRequest { Name = "Folder", TargetListId = a.Id, ListId = b.Id }, "user-1", default);
+
+        var c = await _service.CreateList(new CreateListRequest { Name = "C" }, "user-1", default);
+
+        Assert.Null(c.FolderId);
+        Assert.Equal(["Folder", "C"], TopLevel(await _service.GetLists("user-1", default)));
+    }
+
+    [Fact]
+    public async Task NewList_IsPlacedAmongOnlyTheUsersOwnItems()
+    {
+        // Another user's later ranks don't push this user's lists apart.
         await _service.CreateList(new CreateListRequest { Name = "Theirs 1" }, "intruder", default);
         await _service.CreateList(new CreateListRequest { Name = "Theirs 2" }, "intruder", default);
 
-        var first = await _service.CreateList(new CreateListRequest { Name = "Mine" }, "user-1", default);
+        var mine = await _service.CreateList(new CreateListRequest { Name = "Mine" }, "user-1", default);
+        var theirs = await _service.GetLists("intruder", default);
 
-        Assert.Equal(0, first.Order);
+        Assert.Equal(theirs.Lists[0].LexoRank, mine.LexoRank);
     }
 
     [Fact]
@@ -62,7 +79,7 @@ public sealed class ListServiceTests : IAsyncLifetime
 
         var lists = await _service.GetLists("user-1", default);
 
-        Assert.Equal(["Mine"], lists.Select(x => x.Name));
+        Assert.Equal(["Mine"], lists.Lists.Select(x => x.Name));
     }
 
     [Fact]
@@ -74,7 +91,7 @@ public sealed class ListServiceTests : IAsyncLifetime
         var result = await _service.UpdateList(new UpdateListRequest { Name = " New name " }, list.Id, "user-1", default);
 
         Assert.Equal("New name", result.Name);
-        Assert.Equal(["First", "New name"], (await _service.GetLists("user-1", default)).Select(x => x.Name));
+        Assert.Equal(["First", "New name"], (await _service.GetLists("user-1", default)).Lists.Select(x => x.Name));
     }
 
     [Fact]
@@ -132,6 +149,14 @@ public sealed class ListServiceTests : IAsyncLifetime
         Assert.Equal("Private", (await _database.Context.TodoLists.SingleAsync()).Name);
         Assert.True(await _database.Context.TodoItems.AnyAsync(x => x.Id == task.Id));
     }
+
+    // The names at the top level, folders and lists outside them, in order.
+    private static List<string> TopLevel(ListsResponse tree) =>
+        tree.Folders.Select(x => (x.LexoRank, x.Name))
+            .Concat(tree.Lists.Where(x => x.FolderId is null).Select(x => (x.LexoRank, x.Name)))
+            .OrderBy(x => x.LexoRank, StringComparer.Ordinal)
+            .Select(x => x.Name)
+            .ToList();
 
     private async Task<TodoItem> SeedTask(string userId, string title, Guid? listId)
     {

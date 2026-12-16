@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { TodoListDto } from "@todo/contracts";
+import type { ListFolderDto, TodoListDto } from "@todo/contracts";
 import { useAutoResizeTextarea } from "../tasks/hooks/useAutoResizeTextArea";
 import { LIST_NAME_MAX_LENGTH } from "./listRules";
 
@@ -9,13 +9,19 @@ interface Props {
   taskCount: number;
   /** Why the last change to the list failed */
   error?: string;
+  /** The folders the list could be moved to */
+  folders: ListFolderDto[];
   onRename: (name: string) => void;
+  /** Moves the list to the end of a folder, or out of folders when null */
+  onMove: (folderId: string | null) => void;
   onDelete: () => void;
 }
 
-/** A list's title, which can be clicked to rename the list, with a menu to rename or delete it. */
-export default function ListHeading({ list, taskCount, error, onRename, onDelete }: Props) {
-  const [mode, setMode] = useState<"view" | "menu" | "rename" | "confirmDelete">("view");
+/** A list's title, which can be clicked to rename the list, with a menu to rename, move or delete it. */
+export default function ListHeading({ list, taskCount, error, folders, onRename, onMove, onDelete }: Props) {
+  const [mode, setMode] = useState<"view" | "menu" | "rename" | "chooseFolder" | "confirmDelete">("view");
+  // Somewhere to move it to: a folder, or out of the one it is in.
+  const canMove = folders.length > 0 || !!list.folderId;
   const menuRef = useRef<HTMLDivElement | null>(null);
   // Set once Enter or Escape has settled the rename, so the blur that follows
   // as the field goes away doesn't settle it again.
@@ -125,6 +131,13 @@ export default function ListHeading({ list, taskCount, error, onRename, onDelete
                   Rename list
                 </button>
               </li>
+              {canMove && (
+                <li role="none">
+                  <button type="button" role="menuitem" onClick={() => setMode("chooseFolder")}>
+                    Move to folder…
+                  </button>
+                </li>
+              )}
               <li role="none">
                 <button
                   type="button"
@@ -144,6 +157,37 @@ export default function ListHeading({ list, taskCount, error, onRename, onDelete
         <p role="alert" className="text-sm font-normal text-error">
           {error}
         </p>
+      )}
+
+      {mode === "chooseFolder" && (
+        // Also how to move a list without dragging it in the navigation panel.
+        <div
+          role="group"
+          aria-label={`Move ${list.name} to`}
+          className="flex flex-wrap items-center gap-2 rounded-box bg-base-200 p-3 text-sm font-normal"
+        >
+          <span className="grow">Move to</span>
+          {[{ id: null, name: "No folder" }, ...folders].map((folder) => {
+            const isCurrent = (list.folderId ?? null) === folder.id;
+            return (
+              <button
+                key={folder.id ?? "none"}
+                type="button"
+                className={`btn btn-sm ${isCurrent ? "btn-active" : ""}`}
+                aria-pressed={isCurrent}
+                onClick={() => {
+                  setMode("view");
+                  if (!isCurrent) onMove(folder.id);
+                }}
+              >
+                {folder.name}
+              </button>
+            );
+          })}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode("view")}>
+            Cancel
+          </button>
+        </div>
       )}
 
       {mode === "confirmDelete" && (

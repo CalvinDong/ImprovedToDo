@@ -90,6 +90,37 @@ public sealed class SettingsServiceTests : IAsyncLifetime
         Assert.True((await Reload("user-1")).CompleteSubtasksWithTask);
     }
 
+    [Fact]
+    public async Task EmptyFoldersAreRemovedAndFoldersAreDeletedWithoutTheirLists_UntilTheUserChoosesOtherwise()
+    {
+        var settings = await Reload("user-1");
+
+        Assert.True(settings.RemoveEmptyFolders);
+        Assert.False(settings.DeleteListsWithFolder);
+    }
+
+    [Fact]
+    public async Task UpdateSettings_SavesTheFolderSettingsOnTheirOwn()
+    {
+        await Update("user-1", false);
+
+        var result = await _service.UpdateSettings(
+            new UpdateSettingsRequest { RemoveEmptyFolders = false }, "user-1", default);
+        Assert.False(result.RemoveEmptyFolders);
+
+        await _service.UpdateSettings(
+            new UpdateSettingsRequest { DeleteListsWithFolder = true }, "user-1", default);
+
+        var stored = await Reload("user-1");
+        Assert.False(stored.RemoveEmptyFolders);
+        Assert.True(stored.DeleteListsWithFolder);
+        Assert.False(stored.KeepFinishedTasksInWeek);
+
+        var other = await Reload("user-2");
+        Assert.True(other.RemoveEmptyFolders);
+        Assert.False(other.DeleteListsWithFolder);
+    }
+
     private Task<SettingsResponse> Update(string userId, bool? keepFinished) =>
         _service.UpdateSettings(
             new UpdateSettingsRequest { KeepFinishedTasksInWeek = keepFinished }, userId, default);

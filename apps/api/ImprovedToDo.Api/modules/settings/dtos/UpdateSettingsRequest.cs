@@ -5,4 +5,6 @@ public sealed class UpdateSettingsRequest
 {
     public bool? KeepFinishedTasksInWeek { get; set; }
     public bool? CompleteSubtasksWithTask { get; set; }
+    public bool? RemoveEmptyFolders { get; set; }
+    public bool? DeleteListsWithFolder { get; set; }
 }

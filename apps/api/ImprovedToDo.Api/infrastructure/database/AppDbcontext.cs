@@ -7,6 +7,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         : base(options) { }
 
     public DbSet<TodoList> TodoLists => Set<TodoList>();
+    public DbSet<ListFolder> ListFolders => Set<ListFolder>();
     public DbSet<TodoItem> TodoItems => Set<TodoItem>();
     public DbSet<TaskPlan> TaskPlans => Set<TaskPlan>();
     public DbSet<UserSettings> UserSettings => Set<UserSettings>();
@@ -25,6 +26,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .WithOne(i => i.TodoList)
             .HasForeignKey(i => i.TodoListId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // The services decide what happens to a folder's lists when it goes; this
+        // only keeps the database consistent if a folder is removed some other way.
+        builder.Entity<ListFolder>()
+            .HasMany(f => f.Lists)
+            .WithOne(l => l.Folder)
+            .HasForeignKey(l => l.FolderId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.Entity<TodoItem>()
             .HasMany(i => i.SubItems)

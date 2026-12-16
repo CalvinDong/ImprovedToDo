@@ -4,7 +4,12 @@ import TaskList from "../features/tasks/components/TaskList/TaskList";
 import TaskListSkeleton from "../features/tasks/components/TaskListSkeleton";
 import ListHeading from "../features/lists/ListHeading";
 import { listsQueryOptions } from "../features/lists/listApi";
-import { useDeleteListMutation, useRenameListMutation } from "../features/lists/useListMutations";
+import {
+  useDeleteListMutation,
+  useDropMutation,
+  useRenameListMutation,
+} from "../features/lists/useListMutations";
+import { buildTree, moveToEnd } from "../features/lists/model/listTree";
 import { tasksQueryOptions } from "../features/tasks/api/taskQueries";
 import type { AppShellOutletContext } from "../features/tasks/model/taskTypes";
 
@@ -21,11 +26,13 @@ function ListPageContent({ listId }: { listId: string }) {
     useOutletContext<AppShellOutletContext>();
 
   const { data: lists, isLoading, isError } = useQuery(listsQueryOptions);
+  const folders = lists?.folders ?? [];
   const { data: tasks = [] } = useQuery(tasksQueryOptions("tasks"));
   const renameListMutation = useRenameListMutation();
   const deleteListMutation = useDeleteListMutation();
+  const dropMutation = useDropMutation();
 
-  const list = lists?.find(({ id }) => id === listId);
+  const list = lists?.lists.find(({ id }) => id === listId);
 
   function closePanel() {
     setSelectedTaskId(null);
@@ -57,11 +64,17 @@ function ListPageContent({ listId }: { listId: string }) {
               error={
                 deleteListMutation.isError
                   ? "The list could not be deleted. Please try again."
-                  : renameListMutation.isError
+                  : dropMutation.isError
+                    ? "The list could not be moved. Its previous place has been restored."
+                    : renameListMutation.isError
                     ? "The list could not be renamed. Its previous name has been restored."
                     : undefined
               }
+              folders={folders}
               onRename={(name) => renameListMutation.mutate({ listId: list.id, name })}
+              onMove={(folderId) =>
+                dropMutation.mutate(moveToEnd(buildTree(lists!), list.id, folderId))
+              }
               onDelete={() =>
                 deleteListMutation.mutate(list.id, {
                   onSuccess: () => {
