@@ -163,6 +163,74 @@ describe("a list's page", () => {
     expect(server.lists[0].name).toBe("Shopping");
   });
 
+  it("renames the list by clicking its title, with the old name selected to type over", async () => {
+    const groceries = server.seedList("Groceries");
+    await openList(`/lists/${groceries.id}`);
+    await waitFor(() => expect(heading().textContent).toBe("Groceries"));
+
+    await user.click(within(heading()).getByRole("button", { name: "Groceries" }));
+    const input = screen.getByRole("textbox", { name: "List name" }) as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("Groceries");
+
+    await user.keyboard("Shopping{Enter}");
+
+    await waitFor(() => expect(heading().textContent).toBe("Shopping"));
+    expect(sidebar().getByRole("link", { name: "Shopping" })).toBeTruthy();
+    expect(server.lists[0].name).toBe("Shopping");
+  });
+
+  it("saves a long name on Enter as one line, even when pasted from several", async () => {
+    const groceries = server.seedList("Groceries");
+    const longName = "Everything to pick up from the shops before the family arrives";
+    await openList(`/lists/${groceries.id}`);
+    await waitFor(() => expect(heading().textContent).toBe("Groceries"));
+
+    await user.click(within(heading()).getByRole("button", { name: "Groceries" }));
+    await user.paste("Everything to pick up\nfrom the shops\r\n before the family arrives");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(server.lists[0].name).toBe(longName));
+    expect(heading().textContent).toBe(longName);
+    expect(sidebar().getByRole("link", { name: longName })).toBeTruthy();
+  });
+
+  it("saves the new name when the title field is left", async () => {
+    const groceries = server.seedList("Groceries");
+    await openList(`/lists/${groceries.id}`);
+    await waitFor(() => expect(heading().textContent).toBe("Groceries"));
+
+    await user.click(within(heading()).getByRole("button", { name: "Groceries" }));
+    await user.keyboard("Shopping");
+    await user.click(document.body);
+
+    await waitFor(() => expect(heading().textContent).toBe("Shopping"));
+    await waitFor(() => expect(server.lists[0].name).toBe("Shopping"));
+  });
+
+  it("keeps the old name when renaming from the title is cancelled or left blank", async () => {
+    const groceries = server.seedList("Groceries");
+    await openList(`/lists/${groceries.id}`);
+    await waitFor(() => expect(heading().textContent).toBe("Groceries"));
+    const title = () => within(heading()).getByRole("button", { name: "Groceries" });
+
+    await user.click(title());
+    await user.keyboard("Junk{Escape}");
+    expect(screen.queryByRole("textbox", { name: "List name" })).toBeNull();
+    expect(heading().textContent).toBe("Groceries");
+
+    await user.click(title());
+    await user.keyboard("{Backspace}{Enter}");
+    expect(heading().textContent).toBe("Groceries");
+
+    await user.click(title());
+    await user.keyboard("   ");
+    await user.click(document.body);
+
+    expect(heading().textContent).toBe("Groceries");
+    expect(server.lists[0].name).toBe("Groceries");
+  });
+
   it("keeps the old name when the rename is abandoned or blank", async () => {
     const groceries = server.seedList("Groceries");
     await openList(`/lists/${groceries.id}`);

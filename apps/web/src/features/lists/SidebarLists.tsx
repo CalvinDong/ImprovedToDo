@@ -37,7 +37,7 @@ export default function SidebarLists() {
             <NavLink
               to={`/lists/${list.id}`}
               className={({ isActive }) =>
-                `my-0.5 block truncate rounded-field px-2 py-1 transition-colors hover:bg-base-200 ${
+                `my-0.5 block rounded-field px-2 py-1 wrap-break-word transition-colors hover:bg-base-200 ${
                   isActive ? "bg-base-200 font-semibold" : ""
                 }`
               }

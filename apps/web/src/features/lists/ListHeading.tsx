@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { TodoListDto } from "@todo/contracts";
+import { useAutoResizeTextarea } from "../tasks/hooks/useAutoResizeTextArea";
 import { LIST_NAME_MAX_LENGTH } from "./listRules";
 
 interface Props {
@@ -12,10 +13,19 @@ interface Props {
   onDelete: () => void;
 }
 
-/** A list's title, with a menu to rename or delete the list. */
+/** A list's title, which can be clicked to rename the list, with a menu to rename or delete it. */
 export default function ListHeading({ list, taskCount, error, onRename, onDelete }: Props) {
   const [mode, setMode] = useState<"view" | "menu" | "rename" | "confirmDelete">("view");
   const menuRef = useRef<HTMLDivElement | null>(null);
+  // Set once Enter or Escape has settled the rename, so the blur that follows
+  // as the field goes away doesn't settle it again.
+  const isRenameSettledRef = useRef(false);
+  const [draftName, setDraftName] = useState(list.name);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const nameFieldRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // The field grows to show the whole name, and refits when the panel is resized.
+  useAutoResizeTextarea({ textareaRef: nameFieldRef, containerRef: rowRef, value: draftName });
 
   useEffect(() => {
     if (mode !== "menu") return;
@@ -26,35 +36,72 @@ export default function ListHeading({ list, taskCount, error, onRename, onDelete
     return () => document.removeEventListener("mousedown", onMouseDown);
   }, [mode]);
 
-  function finishRename(value: string) {
-    const name = value.trim();
+  function startRename() {
+    isRenameSettledRef.current = false;
+    setDraftName(list.name);
+    setMode("rename");
+  }
+
+  function finishRename(value: string | null) {
+    if (isRenameSettledRef.current) return;
+    isRenameSettledRef.current = true;
+
+    // null when cancelled; a blank name keeps the old one.
+    const name = value?.trim();
     if (name && name !== list.name) onRename(name);
     setMode("view");
   }
 
+  // The title and the field it turns into share a size, so the heading doesn't
+  // shift when editing starts. Both wrap, so a long name is always shown in full.
+  // Each is pulled out by its padding so the letters line up with the tasks below.
+  const titleClasses = "rounded-field px-1 py-1 text-4xl font-bold leading-tight wrap-break-word";
+
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 items-center gap-2">
+    // Takes all the room beside the task count and sort menu.
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      {/* Top-aligned, so the menu button stays by the first line of a long title. */}
+      <div ref={rowRef} className="flex min-w-0 items-start gap-2">
         {mode === "rename" ? (
-          <input
-            type="text"
-            className="input input-lg w-full min-w-0 text-2xl font-bold"
+          <textarea
+            ref={nameFieldRef}
+            rows={1}
+            className={`${titleClasses} -mx-1 w-full min-w-0 resize-none overflow-hidden bg-base-content/5 outline-none`}
             aria-label="List name"
-            defaultValue={list.name}
+            value={draftName}
             maxLength={LIST_NAME_MAX_LENGTH}
             autoFocus
+            // A name is one line, even when pasted from several.
+            onChange={(e) => setDraftName(e.target.value.replace(/\s*[\r\n]+\s*/g, " "))}
             onFocus={(e) => e.currentTarget.select()}
             onBlur={(e) => finishRename(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") finishRename(e.currentTarget.value);
-              if (e.key === "Escape") setMode("view");
+              if (e.key === "Enter") {
+                e.preventDefault();
+                finishRename(e.currentTarget.value);
+              }
+              if (e.key === "Escape") finishRename(null);
             }}
           />
         ) : (
-          <h1 className="truncate text-4xl font-bold">{list.name}</h1>
+          // The pull is on the heading, not its button: a negative margin on the
+          // button makes the heading size itself a little narrower than the
+          // name, so a name that fits on one line would wrap.
+          <h1 className="-mx-1 min-w-0">
+            <button
+              type="button"
+              title="Click to rename"
+              className={`${titleClasses} block max-w-full cursor-text text-left transition-colors
+                          hover:bg-base-content/5 focus-visible:bg-base-content/5 focus-visible:outline-none`}
+              onClick={startRename}
+            >
+              {list.name}
+            </button>
+          </h1>
         )}
 
-        <div ref={menuRef} className="relative shrink-0">
+        {/* Nudged down to sit level with the middle of the title's first line. */}
+        <div ref={menuRef} className="relative mt-2.5 shrink-0">
           <button
             type="button"
             className="btn btn-ghost btn-sm btn-square"
@@ -74,7 +121,7 @@ export default function ListHeading({ list, taskCount, error, onRename, onDelete
               className="menu absolute left-0 top-full z-60 mt-1 w-44 rounded-box bg-base-100 p-1 text-sm font-normal shadow-lg"
             >
               <li role="none">
-                <button type="button" role="menuitem" onClick={() => setMode("rename")}>
+                <button type="button" role="menuitem" onClick={startRename}>
                   Rename list
                 </button>
               </li>
