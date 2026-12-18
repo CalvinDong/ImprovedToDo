@@ -1,0 +1,29 @@
+# Weekly pull requests for out-of-date dependencies, so that fixes for known
+# vulnerabilities in them don't wait for someone to remember. Each one is run
+# through the CI workflow like any other change.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - /apps/api/ImprovedToDo.Api
+      - /apps/api/ImprovedToDo.Api.Tests
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

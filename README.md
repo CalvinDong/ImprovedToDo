@@ -363,6 +363,41 @@ Found in a review of the sign-in flows. None of it is done yet.
       `GET /connect/logout` can be triggered from another site. It only signs
       someone out, so the risk is low.
 
+### Also worth doing before deploying
+
+Found in a review of what a first deployment needs, beyond the sign-in flows.
+
+- [ ] **Rehearse in staging first.** Vercel preview deployments can't sign in, so
+      a real rehearsal needs a second API (an App Service slot or another App
+      Service), its own database, and its own app and API addresses. It catches
+      the mistakes a first deploy is most likely to have: wrong URLs, CORS,
+      certificates, Data Protection keys and email.
+- [ ] **Pick an App Service plan with Always On and a custom-domain certificate.**
+      The free and shared tiers have neither. Use one instance: the sign-in
+      limits and the email queue are in memory, so an idle restart resets them and
+      more instances multiply them.
+- [ ] **Look after the database.** Turn on automated backups and restore one once
+      to see that it works. Require SSL in the connection string. The API applies
+      its migrations as it starts, so its database user needs rights to change the
+      schema. Migrations only go forward, and swapping slots doesn't undo one, so
+      keep each one compatible with the version before it.
+- [ ] **Decide what users are told, and who they ask.** The app collects names and
+      email addresses and has no privacy policy, terms or contact address. There is
+      no way to delete an account or an admin page, so a deletion request, or a user
+      locked out of their account, is handled by hand in the database. Write down
+      those steps, and set a support address, with a `Reply-To` on the emails.
+- [ ] **Watch it.** `/` returns "Server running", which App Service can use as its
+      health check. Add an uptime alert and one for server errors, and decide where
+      logs go and for how long (see [Azure packages](#azure-packages-for-later)).
+- [ ] **Let App Service read Key Vault.** Key Vault references only work once the
+      App Service has a managed identity with permission to read the secrets.
+- [ ] **Point the Vercel project at `apps/web`.** The first build has to install the
+      whole workspace, as the app imports `@todo/contracts` from `packages/`, so
+      check its log runs `yarn install` for the repository.
+- [ ] **Deploy from `main`,** after merging the branch, and the API before the app.
+- [ ] **Tidy the front door.** The tab icon is still the Vite logo, and there is no
+      social-share image or `robots.txt`.
+
 ### Soon after launch
 
 - [ ] **Clean up tables that only grow.** A session is a permanent OpenIddict
@@ -388,6 +423,34 @@ Found in a review of the sign-in flows. None of it is done yet.
 - **Links in emails have a token in the URL.** Don't turn on verbose HTTP logging
   of query strings on the API, or those tokens end up in the logs. They are
   single-use or short-lived, but there is no need to keep them.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`.
+It has two jobs, which run side by side:
+
+- **API tests:** `dotnet test` on the test project, which includes the tests that
+  run a real `dotnet publish`. It uses the SDK `global.json` asks for.
+- **Web tests and build:** `yarn install --immutable`, then `yarn test`, then
+  `yarn build`, which checks `vercel.json` first and then type-checks and builds.
+  The build uses the placeholder addresses `vercel.json` starts with, so that
+  check has something to match.
+
+It deploys nothing and has no secrets. To stop a failing change reaching `main`,
+require both jobs to pass in the repository's settings: Branches, then a branch
+protection rule for `main`, with "Require status checks to pass".
+
+Lint isn't run, as `yarn lint` has an error that was there before CI was added
+(in `authContext.tsx`, which exports both a component and a hook). Fix it, and
+then add `yarn lint` to the web job.
+
+`.github/dependabot.yml` asks GitHub for a weekly pull request of out-of-date
+NuGet and npm dependencies and of the actions CI uses. Each runs through the same
+checks.
+
+The workflow runs on Linux, which is case-sensitive, as App Service for Linux
+is. If it fails on something like a file name's capitals that works on a Mac, that
+is a deployment bug found early.
 
 ## Security headers
 
