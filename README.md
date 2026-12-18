@@ -333,6 +333,62 @@ order. Each step says where the details are.
       worked for a while.
 - [ ] **Put a reminder in your calendar** to replace the token certificates before
       they expire in two years.
+- [ ] **Work through "Still open before launch" below.** It was written while the
+      app was still being built, so check each item against the code first.
+
+### Still open before launch
+
+Found in a review of the sign-in flows. None of it is done yet.
+
+- [ ] **Email deliverability.** Set up SPF, DKIM and DMARC for the domain in
+      `Email__From`. Then send a real confirmation to a Gmail and an Outlook
+      address and check it doesn't land in spam. Accounts can't sign in until
+      they confirm, so a confirmation email that goes to spam loses a sign-up.
+- [ ] **Don't put a CDN, Front Door or any second proxy in front of the API
+      without changing how the client address is found.** The sign-in limits
+      count by client address. Behind another proxy every user could look like
+      one address, and the limit of 30 attempts in 15 minutes would then lock
+      everyone out together. App Service on its own is fine
+      ([HTTPS behind Azure's proxy](#https-behind-azures-proxy)).
+- [ ] **Remove the leftovers from development:**
+  - The `swagger` OAuth client is still registered in every environment, though
+    Swagger itself only runs in Development (`OpenIddictSeeder.cs`). Register it
+    only in Development.
+  - A `/secure` endpoint that returns the caller's claims, in `AuthModule.cs`.
+  - `AuthService.LoginAsync` and the `LoginRequest` it takes, which nothing uses.
+- [ ] **Make the login cookie `Secure` always**, set in `Program.cs`. It is
+      currently `Secure` only when the request is seen as HTTPS, which relies on
+      the forwarded-headers setting being right.
+- [ ] **Consider protecting logout against other sites.** `POST /logout` and
+      `GET /connect/logout` can be triggered from another site. It only signs
+      someone out, so the risk is low.
+
+### Soon after launch
+
+- [ ] **Clean up tables that only grow.** A session is a permanent OpenIddict
+      authorization, which OpenIddict's own pruning never removes, so every
+      sign-in leaves a row and its tokens behind. Accounts that never confirm
+      their email also stay forever. A scheduled job should remove ended sessions
+      and old unconfirmed accounts.
+- [ ] **Alert on failed emails.** A send that fails is logged as an error and
+      dropped, with no retry, and the queue is in memory, so a restart loses what
+      is waiting. Alert on the log line "Sending the email ... failed".
+- [ ] **Account management.** There is no change of password while signed in (the
+      profile page says "soon"), no change of email, no way to delete an account
+      and no second factor. Resetting a forgotten password is the only way to
+      change a password.
+
+### Good to know
+
+- **Vercel preview deployments can't sign in.** The API registers one exact
+  redirect address, the production app's. A staging environment needs its own API
+  instance with its own `ApplicationUrls__Spa`.
+- **The sign-in and email limits are counted in memory.** They reset on every
+  restart and slot swap and multiply across instances. That is fine on one
+  instance ([Sign-in and sign-up limits](#sign-in-and-sign-up-limits)).
+- **Links in emails have a token in the URL.** Don't turn on verbose HTTP logging
+  of query strings on the API, or those tokens end up in the logs. They are
+  single-use or short-lived, but there is no need to keep them.
 
 ## Security headers
 

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auth flows</title>
+<meta name="claude:search" content="A technical walkthrough of how sign-up, email confirmation, sign-in, token renewal, logout and password reset work in a to-do web app, with a sequence diagram for each flow and a map of the parts. Reads like an engineering design note with inline diagrams. Also known as an authentication architecture overview or OAuth flow diagrams.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one reading column, with each diagram given the full width and its own sideways scroll. */
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --ink: #17202c;
+  --muted: #566376;
+  --line: #c8d0db;
+  --accent: #0a746f;
+  --guard: #a64d08;
+  --guard-bg: #fbf1e6;
+  --band: #e9eef4;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151c; --surface: #172029; --ink: #e5eaf1; --muted: #9aa7b8; --line: #2d3947;
+    --accent: #4fd1c5; --guard: #f0a35e; --guard-bg: #2a2118; --band: #1c2733;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151c; --surface: #172029; --ink: #e5eaf1; --muted: #9aa7b8; --line: #2d3947;
+  --accent: #4fd1c5; --guard: #f0a35e; --guard-bg: #2a2118; --band: #1c2733;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.6 var(--font-body);
+}
+main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 56px; }
+header { max-width: 68ch; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 2.1rem; line-height: 1.15; margin: 0; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 1.35rem; line-height: 1.25; margin: 0; font-weight: 600; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; }
+section { display: flex; flex-direction: column; gap: 16px; }
+section > p, section > ul, section > .callout { max-width: 68ch; }
+ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+code { font-family: var(--font-mono); font-size: 0.88em; background: var(--band); padding: 1px 5px; border-radius: 4px; }
+.lede { font-size: 1.1rem; color: var(--muted); }
+.callout {
+  border-left: 3px solid var(--accent); background: var(--surface);
+  padding: 14px 18px; border-radius: 0 6px 6px 0;
+}
+.callout strong { color: var(--accent); }
+.key { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 0.9rem; }
+.key span { display: inline-flex; align-items: center; gap: 8px; }
+.key svg { width: 38px; height: 10px; overflow: visible; }
+
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.canvas svg { display: block; width: 100%; height: auto; color: var(--ink); }
+figcaption { color: var(--muted); font-size: 0.92rem; max-width: 80ch; }
+
+/* The diagrams. SVG shapes are styled here, through the tokens, so both themes work. */
+svg text { font-family: var(--font-body); font-size: 12px; fill: var(--ink); }
+.life { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.arrow { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+.arrow.dash { stroke-dasharray: 5 4; }
+.lab { fill: var(--ink); }
+.actor { fill: var(--surface); stroke: var(--ink); stroke-width: 1.2; }
+.actor-t { font-weight: 600; font-size: 12.5px; }
+.actor-s { fill: var(--muted); font-size: 11px; }
+.note { fill: var(--band); stroke: var(--line); }
+.note.guard { fill: var(--guard-bg); stroke: var(--guard); }
+.note-t { font-size: 12px; }
+.phase { fill: var(--band); }
+.phase-t { font-weight: 600; font-size: 11.5px; fill: var(--muted); letter-spacing: 0.02em; }
+.group { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 6 5; }
+.group-t { font-weight: 600; font-size: 13px; fill: var(--muted); }
+.box { fill: var(--surface); stroke: var(--ink); stroke-width: 1.2; }
+.box.inner { fill: var(--band); stroke: var(--line); }
+.box.guard { stroke: var(--guard); fill: var(--guard-bg); }
+.box.core { stroke: var(--accent); stroke-width: 2; }
+.box-t { font-weight: 600; font-size: 13px; }
+.box-s { fill: var(--muted); font-size: 12px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 0.82rem; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 500; min-width: 11em; }
+td code { white-space: nowrap; }
+
+@media (max-width: 480px) {
+  h1 { font-size: 1.7rem; }
+  main { padding-top: 28px; gap: 44px; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>How people sign in to theweek.today</h1>
+  <p class="lede">The API is its own login provider. The React app never handles a password: it sends the browser to the API, gets a one-time code back, and trades it for tokens.</p>
+  <p>Accounts live in ASP.NET Identity and tokens come from OpenIddict, using the OAuth 2.0 authorization code flow with PKCE. This page walks through each flow in turn: sign-up, sign-in, using the API, logging out and resetting a password.</p>
+  <div class="key" aria-label="How to read the diagrams">
+    <span><svg viewBox="0 0 38 10" aria-hidden="true"><line class="arrow" x1="0" y1="5" x2="38" y2="5"/></svg> a request</span>
+    <span><svg viewBox="0 0 38 10" aria-hidden="true"><line class="arrow dash" x1="0" y1="5" x2="38" y2="5"/></svg> a response or an email</span>
+    <span><svg viewBox="0 0 38 12" aria-hidden="true"><rect class="note guard" x="1" y="1" width="36" height="10" rx="2"/></svg> a check that protects something</span>
+  </div>
+</header>
+
+<section>
+  <h2>The one idea to hold on to</h2>
+  <div class="callout">
+    <p><strong>A session is one row in the database.</strong> One sign-in on one browser creates one OpenIddict authorization. The login cookie, the authorization code, the refresh token and the access token all carry its id, and every check looks the row up. End the row and all four stop working.</p>
+  </div>
+  <p>That is why logging out, a password reset and the 24-hour limit can all be enforced on the server, even against someone holding a copy of a token.</p>
+</section>
+
+<section>
+  <h2>The parts</h2>
+  <p>The API serves three kinds of thing: HTML pages for the steps that involve a password or an email link, the OpenIddict endpoints that issue and check tokens, and the app's own data endpoints. Everything that must be remembered is in Postgres.</p>
+  {{ARCH}}
+</section>
+
+<section>
+  <h2>Signing up and confirming an email</h2>
+  <p>An account can't sign in until its email is confirmed. The sign-up page gives the same answer whether the address is new or already registered, so it can't be used to find out who has an account. The owner of an existing address learns about the attempt by email, with a link to reset their password.</p>
+  {{SIGNUP}}
+  <ul>
+    <li>Accounts made before confirmation was added have <code>EmailConfirmed = false</code> and confirm through <code>/resend-confirmation</code>.</li>
+    <li>The links in emails are built from the configured API address, never from the request's Host header.</li>
+    <li>In Development the email is written to the API's console instead of sent.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Signing in</h2>
+  <p>The app starts a standard authorization code flow. Because the browser has no login cookie yet, the API sends it to its own sign-in page. After a correct password the API creates the session, sets the login cookie, and finishes the flow with a code that the app exchanges for tokens.</p>
+  {{SIGNIN}}
+  <ul>
+    <li>The login cookie belongs to the API's domain, so the app can't read it. It is what lets <code>/connect/authorize</code> know the password was checked.</li>
+    <li>Attempts are counted before the password is checked, because Identity's own lockout only counts afterwards and lets simultaneous guesses through.</li>
+    <li>Going through <code>/connect/authorize</code> again doesn't lengthen the session. The end time is fixed when it starts.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Calling the API and renewing tokens</h2>
+  <p>Access tokens last 30 minutes. They are checked against the session on every request, so they are not only a signature check. When one runs out the app asks for a new pair with the refresh token. If the session has ended in the meantime, the request fails and the app tells the person.</p>
+  {{USE}}
+  <ul>
+    <li>Refresh tokens are replaced on every use. Their lifetime is set to the time the session has left, so being idle doesn't end the session early and being active doesn't extend it.</li>
+    <li>Two tabs renewing at once is handled: the second notices the first already stored new tokens and uses those.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Logging out</h2>
+  <p>The app revokes its refresh token first, which ends the whole session on the server, and then sends the browser to <code>/connect/logout</code> so the login cookie is removed as well. Other tabs of the same browser reload when they see the sign-out.</p>
+  {{LOGOUT}}
+</section>
+
+<section>
+  <h2>Forgetting a password</h2>
+  <p>A reset works from an emailed link. The link is single-use and lasts an hour. Changing the password changes the user's security stamp, which every part of every session checks, so a reset signs the account out everywhere.</p>
+  {{RESET}}
+</section>
+
+<section>
+  <h2>What ends a session</h2>
+  <p>Four things end a session. Each one acts on the session row or on the stamp that every check compares, so the cookie and both tokens stop together.</p>
+  {{SESSION}}
+  <p>An access token has up to 30 minutes on its own clock. The API checks the session on every request regardless, so once the session ends, the next call with that token is refused.</p>
+</section>
+
+<section>
+  <h2>The guards, and where they live</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Guard</th><th>What it does</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Sign-in throttle</td><td>Counts attempts before the password is checked. Separate limits per account and address, per address, per account, and for a browser that has signed in before.</td><td><code>LoginThrottle.cs</code>, <code>KnownBrowsers.cs</code></td></tr>
+      <tr><td>Same answer for any address</td><td>Sign-up and reset never say whether an address has an account. An unknown email takes the same work as a wrong password.</td><td><code>AuthService.cs</code>, <code>Login.cshtml.cs</code></td></tr>
+      <tr><td>Email must be confirmed</td><td>Checked only after the password is right. Identity's own setting would refuse before checking it.</td><td><code>Login.cshtml.cs</code></td></tr>
+      <tr><td>Limits on emails</td><td>3 emails an hour of each kind to one address, and 10 requests an hour per client address.</td><td><code>MailThrottle.cs</code>, <code>Program.cs</code></td></tr>
+      <tr><td>Session checks</td><td>On the login cookie, at the token endpoint and on every API request: session valid, stamp unchanged, time left.</td><td><code>Sessions.cs</code>, <code>SessionValidation.cs</code>, <code>LoginCookieValidation.cs</code></td></tr>
+      <tr><td>Security headers</td><td>Pages can't be framed and run only their own files. Browsers are told to use HTTPS for 30 days.</td><td><code>SecurityHeadersMiddleware.cs</code></td></tr>
+      <tr><td>Signing keys</td><td>Cookies, anti-forgery tokens and email links are signed with keys kept in a folder that survives restarts.</td><td><code>DataProtectionExtensions.cs</code></td></tr>
+      <tr><td>App side</td><td>Tokens in localStorage, renewal, the sign-out broadcast between tabs and the session-ended notice.</td><td><code>authService.ts</code>, <code>authContext.tsx</code>, <code>SessionEndedNotice.tsx</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Tokens in localStorage are readable by any script that runs on the app's page. That is the usual trade-off for a single-page app, and the Content-Security-Policy in <code>vercel.json</code> is what limits it.</p>
+</section>
+
+</main>
+</body>
+</html>
