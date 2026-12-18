@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { envConfig } from "../../shared/envValues";
 import { DISPLAY_NAME_MAX_LENGTH, profileQueryOptions } from "./profileApi";
 import { useUpdateProfileMutation } from "./useUpdateProfileMutation";
 
@@ -15,7 +16,7 @@ function formatJoined(createdAtUtc: string) {
 /** The user's own account: who they are, when they joined, and their password. */
 export default function Profile() {
   const passwordNoteId = useId();
-  const { data: profile, isPending, isError } = useQuery(profileQueryOptions);
+  const { data: profile, isPending, isLoadingError } = useQuery(profileQueryOptions);
 
   return (
     <div className="flex flex-col gap-8">
@@ -23,7 +24,7 @@ export default function Profile() {
 
       {isPending ? (
         <div>Loading your profile...</div>
-      ) : isError || !profile ? (
+      ) : isLoadingError || !profile ? (
         <div role="alert">Your profile could not be loaded.</div>
       ) : (
         <>
@@ -55,23 +56,20 @@ export default function Profile() {
             <div className="card bg-base-200 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4">
                 <span>
-                  <span className="flex items-center gap-2 font-semibold">
-                    Change password
-                    <span className="badge badge-sm badge-ghost">Coming soon</span>
-                  </span>
+                  <span className="font-semibold">Change password</span>
                   <span id={passwordNoteId} className="block text-sm text-base-content/60">
-                    You&apos;ll be able to change your password here soon.
+                    You&apos;ll enter your current password on the next page, then be signed out of every
+                    device and sign in again with the new one.
                   </span>
                 </span>
-                {/* Not working yet, so it can't be used. */}
-                <button
-                  type="button"
+                {/* A page of the API, which is where passwords are typed. This app never sees one. */}
+                <a
+                  href={`${envConfig.AUTH_SERVER}/change-password`}
                   className="btn btn-sm shrink-0"
-                  disabled
                   aria-describedby={passwordNoteId}
                 >
                   Change password
-                </button>
+                </a>
               </div>
             </div>
           </section>

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -35,17 +36,21 @@ public sealed class AuthTests : IAsyncLifetime
             .AddCookie(IdentityConstants.ApplicationScheme);
         services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(_database.Context.Database.GetDbConnection()));
-        services.AddIdentityCore<ApplicationUser>(options =>
-            {
-                options.Password.RequireDigit = true;
-                options.Password.RequireNonAlphanumeric = true;
-                options.Password.RequiredLength = 8;
-                options.User.RequireUniqueEmail = true;
-            })
-            .AddEntityFrameworkStores<AppDbContext>()
-            .AddSignInManager();
+        services.AddDataProtection();
+        services.AddIdentityServices();
         services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, ApplicationUserClaimsPrincipalFactory>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAccountEmails, AccountEmails>();
+        services.AddSingleton<AuthLinks>();
+        services.AddSingleton<IMailThrottle, MailThrottle>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ApplicationUrls:Api"] = "https://api.test",
+            ["ApplicationUrls:Spa"] = "https://app.test"
+        }).Build());
+        services.AddSingleton<CapturedEmails>();
+        services.AddSingleton<IEmailQueue>(provider => provider.GetRequiredService<CapturedEmails>());
 
         _services = services.BuildServiceProvider();
         _authService = _services.GetRequiredService<IAuthService>();
@@ -139,6 +144,24 @@ public sealed class AuthTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Login_BeforeTheEmailIsConfirmed_ReturnsNull()
+    {
+        await _authService.RegisterAsync(new RegisterRequest
+        {
+            Email = "unconfirmed@example.com",
+            Password = "Strong!1Password"
+        });
+
+        var principal = await _authService.LoginAsync(new LoginRequest
+        {
+            Email = "unconfirmed@example.com",
+            Password = "Strong!1Password"
+        });
+
+        Assert.Null(principal);
+    }
+
+    [Fact]
     public async Task RestrictedTasksEndpoint_WithoutToken_ReturnsUnauthorized()
     {
         await using var app = await CreateRestrictedTasksApp();
@@ -211,6 +234,11 @@ public sealed class AuthTests : IAsyncLifetime
             DisplayName = "Test User"
         });
         Assert.True(result.Succeeded);
+
+        // Signing in needs a confirmed email.
+        var users = _services.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = (await users.FindByEmailAsync(email))!;
+        Assert.True((await users.ConfirmEmailAsync(user, await users.GenerateEmailConfirmationTokenAsync(user))).Succeeded);
     }
 
     private static async Task<WebApplication> CreateRestrictedTasksApp()

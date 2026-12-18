@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeTaskServer, openPage, setUpTaskPages, tearDownTaskPages } from "../tasks/components/testUtils";
 
 // The profile page shows the user's own account: their name, which they can
-// change, their email and when they joined. Changing the password is shown, but
-// isn't available yet.
+// change, their email and when they joined. Changing the password is a page of
+// the API, which is where passwords are typed, and the profile leads to it.
 
 let server: FakeTaskServer;
 let user: UserEvent;
@@ -52,14 +52,29 @@ describe("the profile page", () => {
     expect((await accountDetails()).Name).toBe("Not set");
   });
 
-  it("offers changing the password, but not yet", async () => {
+  it("leads to the API's page for changing the password, and says what will happen", async () => {
     await openPage("/profile");
 
     const password = await screen.findByRole("region", { name: "Password" });
-    const button = within(password).getByRole<HTMLButtonElement>("button", { name: "Change password" });
-    expect(button.disabled).toBe(true);
-    expect(within(password).getByText("Coming soon")).toBeTruthy();
-    await user.click(button);
+    const link = within(password).getByRole("link", { name: "Change password" });
+    // The test environment's API is https://api.test. Not a page of this app, where it would
+    // be a route; passwords are only ever typed on the API's own pages.
+    expect(link.getAttribute("href")).toBe("https://api.test/change-password");
+    expect(link.getAttribute("target")).toBeNull();
+    expect(within(password).getByText(/signed out of every\s+device/)).toBeTruthy();
+    expect(within(password).queryByText("Coming soon")).toBeNull();
+    // The link describes itself by that note.
+    expect(document.getElementById(link.getAttribute("aria-describedby")!)?.textContent).toContain(
+      "current password"
+    );
+  });
+
+  it("never has a password field of its own", async () => {
+    await openPage("/profile");
+    const password = await screen.findByRole("region", { name: "Password" });
+
+    await user.click(within(password).getByRole("link", { name: "Change password" }));
+
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 

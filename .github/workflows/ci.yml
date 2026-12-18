@@ -1,0 +1,67 @@
+name: CI
+
+# Runs the tests and the builds on every pull request and on every push to main.
+# It deploys nothing and has no secrets. Require it to pass before merging in the
+# repository's settings (Branches, then a branch protection rule for main).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # The SDK global.json asks for.
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # Includes the tests that run a real dotnet publish. They use SQLite and no
+      # settings files, so nothing here needs a database or a secret.
+      - name: Test
+        run: dotnet test apps/api/ImprovedToDo.Api.Tests --nologo
+
+  web:
+    name: Web tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Before setup-node, whose yarn cache needs the yarn that package.json asks for.
+      - run: corepack enable
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: yarn
+
+      - name: Install
+        run: yarn install --immutable
+
+      - name: Test
+        working-directory: apps/web
+        run: yarn test
+
+      # Checks vercel.json first, then type-checks and builds. The addresses are the
+      # placeholders vercel.json starts with, so that check has something to match.
+      - name: Build
+        working-directory: apps/web
+        env:
+          VITE_API_URL: https://api.example.com
+          VITE_CLIENT_ID: react-client
+          VITE_SPA_URL: https://app.example.com
+        run: yarn build

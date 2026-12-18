@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -15,12 +16,43 @@ public static class IdentityExtensions
         options.Password.RequireNonAlphanumeric = true;
         options.Password.RequiredLength = 8;
         options.User.RequireUniqueEmail = true;
+
+        // Not SignIn.RequireConfirmedEmail, which refuses before the password is
+        // checked, so the answer would say whether an address has an account.
+        // The login page asks once the password is right.
+        options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider<ApplicationUser>.ProviderName;
       })
       .AddEntityFrameworkStores<AppDbContext>()
-      .AddSignInManager();
+      .AddSignInManager()
+      .AddDefaultTokenProviders()
+      .AddTokenProvider<PasswordResetTokenProvider<ApplicationUser>>(PasswordResetTokenProvider<ApplicationUser>.ProviderName);
+
+    // Confirmation links, which use the default provider.
+    services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(24));
 
     return services;
   }
+}
+
+public sealed class PasswordResetTokenProviderOptions : DataProtectionTokenProviderOptions
+{
+  public PasswordResetTokenProviderOptions()
+  {
+    Name = PasswordResetTokenProvider<ApplicationUser>.ProviderName;
+    // Short, as a reset link gives the account away to whoever finds it.
+    TokenLifespan = TimeSpan.FromHours(1);
+  }
+}
+
+/// <summary>Makes reset links, which don't last as long as the others.</summary>
+public sealed class PasswordResetTokenProvider<TUser>(
+  IDataProtectionProvider dataProtection,
+  IOptions<PasswordResetTokenProviderOptions> options,
+  ILogger<DataProtectorTokenProvider<TUser>> logger)
+  : DataProtectorTokenProvider<TUser>(dataProtection, options, logger)
+  where TUser : class
+{
+  public const string ProviderName = "PasswordReset";
 }
 
 public class ApplicationUserClaimsPrincipalFactory : UserClaimsPrincipalFactory<ApplicationUser>

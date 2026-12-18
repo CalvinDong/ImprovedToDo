@@ -1321,6 +1321,8 @@ __metadata:
 "@todo/contracts@workspace:*, @todo/contracts@workspace:packages/contracts":
   version: 0.0.0-use.local
   resolution: "@todo/contracts@workspace:packages/contracts"
+  dependencies:
+    typescript: "npm:^6.0.2"
   languageName: unknown
   linkType: soft
 
@@ -2573,6 +2575,7 @@ __metadata:
     react-dom: "npm:^19.2.0"
     react-resizable-panels: "npm:^4.7.5"
     react-router-dom: "npm:^7.13.1"
+    typescript: "npm:^6.0.2"
     typescript-eslint: "npm:^8.48.0"
     vite: "npm:^7.3.1"
     vitest: "npm:^5.1.2"

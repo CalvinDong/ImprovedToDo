@@ -77,16 +77,18 @@ export function daysBetween(from: string, to: string): number {
 }
 
 /**
- * A due date in words when it is within a week either side of today, e.g.
- * "today", "tomorrow", "in 3 days", "yesterday" or "3 days ago", and otherwise
- * the date itself, as formatDueDate gives it.
+ * A due date in words when it is within a week either side of today: "today",
+ * "tomorrow", "yesterday" and "3 days ago", and for the rest of the coming week
+ * the name of the day, e.g. "Thursday". The week is planned by its days, so the
+ * name needs no counting, and within six days it can't mean any other day. From a
+ * week away either way it is the date itself, as formatDueDate gives it.
  */
 export function describeDueDate(dueDate: string, today: string): string {
   const days = daysBetween(today, dueDate);
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
   if (days === -1) return "yesterday";
-  if (days > 1 && days < 7) return `in ${days} days`;
+  if (days > 1 && days < 7) return fromDateKey(dueDate).toLocaleDateString("en-AU", { weekday: "long" });
   if (days < -1 && days > -7) return `${-days} days ago`;
   return formatDueDate(dueDate, today);
 }

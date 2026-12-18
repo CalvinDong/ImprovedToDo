@@ -1,7 +1,11 @@
 apps/api/ImprovedToDo.Api/appsettings.Development.json
 apps/api/ImprovedToDo.Api/appsettings.json
+appsettings.Production.json
 
 apps/api/ImprovedToDo.Api/bin/Debug
+apps/api/ImprovedToDo.Api/bin/Release
 apps/api/ImprovedToDo.Api/obj
 node_modules
 apps/api/ImprovedToDo.Api/infrastructure/.DS_Store
+.DS_Store
+.yarn/install-state.gz

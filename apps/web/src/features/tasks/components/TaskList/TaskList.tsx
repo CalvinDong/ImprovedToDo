@@ -75,7 +75,7 @@ const TaskList = ({ list, todoListId, title = "All Tasks", heading }: Props) => 
     const {
         data: allTasks = [],
         isLoading,
-        isError,
+        isLoadingError,
         error,
     } = useQuery(tasksQueryOptions(list));
 
@@ -96,7 +96,7 @@ const TaskList = ({ list, todoListId, title = "All Tasks", heading }: Props) => 
         return <TaskListSkeleton title={title} />;
     }
 
-    if (isError) {
+    if (isLoadingError) {
         return <div>{error instanceof Error ? error.message : "Failed to load tasks."}</div>;
     }
     

@@ -5,9 +5,18 @@ using Microsoft.AspNetCore.Authentication;
 
 public class AuthModule : IModule
 {
+  /// <summary>The rate limit on signing up, set in Program.cs.</summary>
+  public const string RegistrationLimit = "registration";
+
+  /// <summary>The rate limit on asking for emails to be sent, set in Program.cs.</summary>
+  public const string EmailLimit = "email";
+
   public IServiceCollection RegisterModule(IServiceCollection services)
   {
     services.AddScoped<IAuthService, AuthService>();
+    services.AddScoped<IAccountEmails, AccountEmails>();
+    services.AddSingleton<AuthLinks>();
+    services.AddSingleton<IMailThrottle, MailThrottle>();
     services.AddScoped<SignInManager<ApplicationUser>, SignInManager<ApplicationUser>>();
     return services;
   }
@@ -24,8 +33,9 @@ public class AuthModule : IModule
         if (!result.Succeeded) 
           return Results.BadRequest(result.Errors);
 
-        return Results.Ok("User created");
-      });
+        // The same for an address that already has an account, which mustn't be told.
+        return Results.Ok("Check your email to finish creating your account.");
+      }).RequireRateLimiting(RegistrationLimit);
         
       endpoints.MapMethods("/connect/authorize", new[] { "GET", "POST" }, async (IAuthService authService, HttpContext context) =>
       {
@@ -63,16 +73,18 @@ public class AuthModule : IModule
           };
         });
         
-        endpoints.MapPost("/logout", async (HttpContext context) =>
+        endpoints.MapPost("/logout", async (HttpContext context, ISessions sessions) =>
         {
+            await sessions.EndCurrent(context.User, context.RequestAborted);
             await context.SignOutAsync(IdentityConstants.ApplicationScheme);
             return Results.Redirect("/");
         });
 
-        endpoints.MapMethods("/connect/logout", new[] { "GET", "POST" }, async (HttpContext context) =>
+        endpoints.MapMethods("/connect/logout", new[] { "GET", "POST" }, async (HttpContext context, ISessions sessions) =>
         {
           var request = context.GetOpenIddictServerRequest();
 
+          await sessions.EndCurrent(context.User, context.RequestAborted);
           await context.SignOutAsync(IdentityConstants.ApplicationScheme);
 
           if (!string.IsNullOrWhiteSpace(request?.PostLogoutRedirectUri))

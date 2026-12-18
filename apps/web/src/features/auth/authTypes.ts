@@ -11,7 +11,8 @@ export interface AuthContextValue {
   accessToken: string | null;
   isAuthenticated: boolean;
   isLoggingOut: boolean;
-  login: () => Promise<void>;
+  hasSessionEnded: boolean;
+  login: (returnTo?: string) => Promise<void>;
   logout: () => void;
   refreshAccessToken: () => Promise<string | null>;
   syncFromStorage: () => void;

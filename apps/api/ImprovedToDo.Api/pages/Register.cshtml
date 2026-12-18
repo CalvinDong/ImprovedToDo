@@ -1,0 +1,50 @@
+@page "/register"
+@model ImprovedToDo.Pages.RegisterModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Create account";
+}
+
+<h1>Create account</h1>
+
+@if (Model.Accepted)
+{
+    <div class="notice">
+        If you can sign up with that email address, we've sent a link to it to finish creating your account.
+        It can take a few minutes to arrive.
+    </div>
+    <div class="links"><a href="/login">Back to sign in</a></div>
+}
+else
+{
+    foreach (var error in Model.Errors)
+    {
+        <div class="error">@error</div>
+    }
+
+    <form method="post">
+        <div class="field">
+            <label asp-for="Input.DisplayName">Name (optional)</label>
+            <input asp-for="Input.DisplayName" type="text" autocomplete="name" />
+        </div>
+
+        <div class="field">
+            <label asp-for="Input.Email">Email</label>
+            <input asp-for="Input.Email" type="email" autocomplete="email" />
+        </div>
+
+        <div class="field">
+            <label asp-for="Input.Password">Password</label>
+            <input asp-for="Input.Password" type="password" autocomplete="new-password" />
+        </div>
+
+        <div class="field">
+            <label asp-for="Input.ConfirmPassword">Confirm password</label>
+            <input asp-for="Input.ConfirmPassword" type="password" autocomplete="new-password" />
+        </div>
+
+        <button type="submit">Create account</button>
+    </form>
+
+    <div class="links"><a href="/login">Already have an account? Sign in</a></div>
+}

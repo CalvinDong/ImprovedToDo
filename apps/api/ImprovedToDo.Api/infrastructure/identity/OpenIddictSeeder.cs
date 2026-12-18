@@ -10,15 +10,10 @@ public static class OpenIddictSeeder
         var apiUrl = GetRequiredBaseUri(configuration, "ApplicationUrls:Api");
         var spaUrl = GetRequiredBaseUri(configuration, "ApplicationUrls:Spa");
 
-        var swagClient = await manager.FindByClientIdAsync("swagger");
-        if (swagClient != null)
-        {
-            await manager.DeleteAsync(swagClient);
-        }
-        
-        await manager.CreateAsync(new OpenIddictApplicationDescriptor
+        await CreateOrUpdateAsync(manager, new OpenIddictApplicationDescriptor
         {
             ClientId = "swagger",
+            ClientType = OpenIddictConstants.ClientTypes.Public,
             DisplayName = "Swagger UI",
 
             RedirectUris =
@@ -45,15 +40,10 @@ public static class OpenIddictSeeder
         });
 
 
-        var reactClient = await manager.FindByClientIdAsync("react-client");
-        if (reactClient != null)
-        {
-            await manager.DeleteAsync(reactClient);
-        }
-
-        await manager.CreateAsync(new OpenIddictApplicationDescriptor
+        await CreateOrUpdateAsync(manager, new OpenIddictApplicationDescriptor
         {
             ClientId = "react-client",
+            ClientType = OpenIddictConstants.ClientTypes.Public,
             DisplayName = "React SPA",
 
             RedirectUris =
@@ -76,6 +66,7 @@ public static class OpenIddictSeeder
                 OpenIddictConstants.Permissions.Endpoints.Authorization,
                 OpenIddictConstants.Permissions.Endpoints.Token,
                 OpenIddictConstants.Permissions.Endpoints.EndSession,
+                OpenIddictConstants.Permissions.Endpoints.Revocation,
 
                 OpenIddictConstants.Permissions.GrantTypes.RefreshToken,
                 OpenIddictConstants.Permissions.GrantTypes.AuthorizationCode,
@@ -87,6 +78,18 @@ public static class OpenIddictSeeder
                 OpenIddictConstants.Permissions.Prefixes.Scope + "api"
             }
         });
+    }
+
+    // Updated in place: deleting a client also deletes every token issued to it.
+    private static async Task CreateOrUpdateAsync(
+        IOpenIddictApplicationManager manager,
+        OpenIddictApplicationDescriptor descriptor)
+    {
+        var client = await manager.FindByClientIdAsync(descriptor.ClientId!);
+        if (client is null)
+            await manager.CreateAsync(descriptor);
+        else
+            await manager.UpdateAsync(client, descriptor);
     }
 
     private static Uri GetRequiredBaseUri(

@@ -71,9 +71,26 @@ describe("describeDueDate", () => {
   it("puts the coming week in words, and gives the date from a week away", () => {
     expect(describeDueDate("2026-12-16", TODAY)).toBe("today");
     expect(describeDueDate("2026-12-17", TODAY)).toBe("tomorrow");
-    expect(describeDueDate("2026-12-18", TODAY)).toBe("in 2 days");
-    expect(describeDueDate("2026-12-22", TODAY)).toBe("in 6 days");
+    expect(describeDueDate("2026-12-18", TODAY)).toBe("Friday");
+    expect(describeDueDate("2026-12-22", TODAY)).toBe("Tuesday");
     expect(describeDueDate("2026-12-23", TODAY)).toBe("Wed 23 Dec");
+  });
+
+  it("names each day from two to six days ahead, and never counts them", () => {
+    // TODAY is a Wednesday, so these run Friday to Tuesday.
+    expect(
+      ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"].map((day) =>
+        describeDueDate(day, TODAY)
+      )
+    ).toEqual(["Friday", "Saturday", "Sunday", "Monday", "Tuesday"]);
+  });
+
+  it("names the day whichever day today is, so each name is the next one coming", () => {
+    // From a Sunday, the whole of the next week is named.
+    expect(describeDueDate("2026-12-21", "2026-12-20")).toBe("tomorrow");
+    expect(describeDueDate("2026-12-22", "2026-12-20")).toBe("Tuesday");
+    expect(describeDueDate("2026-12-26", "2026-12-20")).toBe("Saturday");
+    expect(describeDueDate("2026-12-27", "2026-12-20")).toBe("Sun 27 Dec");
   });
 
   it("puts the past week in words, and gives the date from a week ago", () => {
@@ -85,6 +102,7 @@ describe("describeDueDate", () => {
 
   it("counts across the end of a month and a year", () => {
     expect(describeDueDate("2027-01-01", "2026-12-31")).toBe("tomorrow");
+    expect(describeDueDate("2027-01-02", "2026-12-31")).toBe("Saturday");
     expect(describeDueDate("2026-12-31", "2027-01-02")).toBe("2 days ago");
     expect(describeDueDate("2027-01-08", "2026-12-31")).toBe("Fri 8 Jan 2027");
   });
