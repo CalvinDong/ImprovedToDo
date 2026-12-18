@@ -5,6 +5,7 @@ import { useAuth } from "../features/auth/authContext";
 import SelectedTaskPanel from "../features/tasks/components/SelectedTaskPanel/SelectedTaskPanel";
 import SessionEndedNotice from "../features/auth/SessionEndedNotice";
 import SidebarLists from "../features/lists/SidebarLists";
+import TodayDate from "./TodayDate";
 import { SidebarButton, SidebarLink } from "./SidebarLink";
 import type { AppShellOutletContext } from "../features/tasks/model/taskTypes";
 
@@ -89,6 +90,7 @@ export default function AppShellLayout() {
       <aside className="min-w-0 overflow-y-auto border-base-300 bg-base-100 p-4" onMouseDown={closePanel}>
         {/* At least the panel's height, so Settings and Log out sit at its bottom. */}
         <div className="flex min-h-full flex-col">
+          <TodayDate />
           <nav aria-label="Pages" className="flex flex-col gap-1" onMouseDown={(e) => e.stopPropagation()}>
             <SidebarLink to="/profile" icon="userCircle" label="Profile" />
             <SidebarLink to="/the-week" icon="calendarDays" label="The Week" />
