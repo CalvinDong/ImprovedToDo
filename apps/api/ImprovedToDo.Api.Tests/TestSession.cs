@@ -159,6 +159,16 @@ internal sealed partial class TestSession
 
     public Task<HttpResponseMessage> Post(string path) => Send(new HttpRequestMessage(HttpMethod.Post, path));
 
+    /// <summary>Opens a page's form and sends it as this device does, with its cookies.</summary>
+    public async Task<HttpResponseMessage> SubmitForm(string path, Dictionary<string, string> fields, bool withToken = true)
+    {
+        var form = await Get(path);
+        var sent = new Dictionary<string, string>(fields);
+        if (withToken) sent["__RequestVerificationToken"] = FormToken().Match(await form.Content.ReadAsStringAsync()).Groups[1].Value;
+
+        return await Send(new HttpRequestMessage(HttpMethod.Post, path) { Content = new FormUrlEncodedContent(sent) });
+    }
+
     public static async Task<TestTokens> ReadTokens(HttpResponseMessage response)
     {
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

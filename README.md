@@ -373,10 +373,9 @@ Found in a review of the sign-in flows. None of it is done yet.
 - [ ] **Alert on failed emails.** A send that fails is logged as an error and
       dropped, with no retry, and the queue is in memory, so a restart loses what
       is waiting. Alert on the log line "Sending the email ... failed".
-- [ ] **Account management.** There is no change of password while signed in (the
-      profile page says "soon"), no change of email, no way to delete an account
-      and no second factor. Resetting a forgotten password is the only way to
-      change a password.
+- [ ] **Account management.** There is no change of email, no way to delete an
+      account and no second factor. A password can be changed while signed in, from
+      the profile page, or reset if it's forgotten.
 
 ### Good to know
 
@@ -450,6 +449,15 @@ account. Signing up and asking for a password reset give the same answer whether
 or not the address has an account: the owner is told by email. A reset ends
 every session of the account, as the security stamp changes, and confirms the
 address, as it was read from the email.
+
+A signed-in user changes their password at `/change-password` on the API, which
+the profile page links to. The app never handles a password, so this is a page of
+the API, like signing in. It needs the login cookie (without it, the sign-in page
+comes first and brings the user back), asks for the current password, and on
+success ends every session, this one too, and emails the owner that it happened,
+with a link to reset the password if it wasn't them. Guessing the current password
+has the sign-in limits, and shares their counts, so the page can't be used to
+guess more than signing in could.
 
 | What is counted | Limit | What it's for |
 | --- | --- | --- |

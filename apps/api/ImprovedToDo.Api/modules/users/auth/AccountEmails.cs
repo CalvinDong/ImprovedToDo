@@ -10,6 +10,9 @@ public interface IAccountEmails
 
     /// <summary>Gives the owner a link to choose a new password.</summary>
     Task SendPasswordReset(ApplicationUser user);
+
+    /// <summary>Tells the owner their password was changed, so they can act if it wasn't them.</summary>
+    Task SendPasswordChanged(ApplicationUser user);
 }
 
 // Each is queued, not sent, and only if the address hasn't had too many.
@@ -21,6 +24,7 @@ public sealed class AccountEmails(
 {
     private const string Confirmation = "confirmation";
     private const string Reset = "reset";
+    private const string Changed = "changed";
 
     public async Task SendConfirmation(ApplicationUser user)
     {
@@ -81,6 +85,26 @@ public sealed class AccountEmails(
 
             If it wasn't you, you can ignore this email. Your password hasn't changed.
             """));
+    }
+
+    public Task SendPasswordChanged(ApplicationUser user)
+    {
+        if (!Allowed(Changed, user)) return Task.CompletedTask;
+
+        // No link that signs in or changes anything, only the way to take the account back.
+        queue.Enqueue(new EmailMessage(
+            user.Email!,
+            "Your theweek.today password was changed",
+            $"""
+            The password for this theweek.today account was just changed, and you've been signed out of every device.
+
+            If that was you, there's nothing more to do.
+
+            If it wasn't you, someone may have your account. Choose a new password now at {links.ForgotPassword()}
+
+            Anyone else's sessions have ended too, so they'd need the new password to get back in.
+            """));
+        return Task.CompletedTask;
     }
 
     private bool Allowed(string kind, ApplicationUser user) =>

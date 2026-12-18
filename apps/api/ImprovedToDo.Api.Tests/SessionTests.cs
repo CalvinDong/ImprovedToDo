@@ -422,6 +422,9 @@ public sealed class SessionTests : IAsyncLifetime
 
         public Task<ClaimsPrincipal> LoginAsync(LoginRequest request) => real.LoginAsync(request);
 
+        public Task<IdentityResult> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword) =>
+            real.ChangePasswordAsync(user, currentPassword, newPassword);
+
         public Task ForgotPasswordAsync(string email) => real.ForgotPasswordAsync(email);
 
         public Task ResendConfirmationAsync(string email) => real.ResendConfirmationAsync(email);

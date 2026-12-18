@@ -28,6 +28,9 @@ public sealed class AuthLinks
     /// <summary>The app, which starts signing in when opened.</summary>
     public string SignIn() => new Uri(_spa, "/login").ToString();
 
+    /// <summary>The app's page about the account.</summary>
+    public string Profile() => new Uri(_spa, "/profile").ToString();
+
     public static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
     /// <summary>The token an email's link carried, or null if it isn't one.</summary>

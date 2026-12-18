@@ -82,6 +82,22 @@ public class AuthService : IAuthService
         else await _emails.SendConfirmation(user);
     }
 
+    public async Task<IdentityResult> ChangePasswordAsync(ApplicationUser user, string currentPassword, string newPassword)
+    {
+        // First, so that a wrong current password is the one failure that was a guess at it.
+        if (!await _userManager.CheckPasswordAsync(user, currentPassword))
+            return AuthErrors.WrongPassword;
+
+        if (currentPassword == newPassword)
+            return AuthErrors.PasswordUnchanged;
+
+        // Changes the security stamp, which ends every session of the user, this one too.
+        var result = await _userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        if (result.Succeeded) await _emails.SendPasswordChanged(user);
+
+        return result;
+    }
+
     public async Task<IdentityResult> ConfirmEmailAsync(string? userId, string? encodedToken)
     {
         var token = AuthLinks.Decode(encodedToken);

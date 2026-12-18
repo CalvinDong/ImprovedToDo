@@ -26,4 +26,17 @@ public static class AuthErrors
         Code = nameof(IdentityErrorDescriber.InvalidToken),
         Description = "This link is no longer valid."
     });
+
+    /// <summary>The current password given when changing it was wrong. Identity's own code for it.</summary>
+    public static IdentityResult WrongPassword { get; } = IdentityResult.Failed(new IdentityError
+    {
+        Code = nameof(IdentityErrorDescriber.PasswordMismatch),
+        Description = "That isn't your current password."
+    });
+
+    public static IdentityResult PasswordUnchanged { get; } = IdentityResult.Failed(new IdentityError
+    {
+        Code = "PasswordUnchanged",
+        Description = "Choose a password that is different from your current one."
+    });
 }
