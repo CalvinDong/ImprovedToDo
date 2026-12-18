@@ -57,6 +57,21 @@ describe("tasks that are due in This week", () => {
     expect(addButton("Pay rent")).toBeNull();
   });
 
+  it("names the day a task is due later in the week, under its title, instead of counting the days", async () => {
+    server.seed("Pay rent", { ...THIS_WEEK, dueDate: "2026-12-20" });
+    server.seed("Book flights", { ...THIS_WEEK, dueDate: "2026-12-18" });
+    await openPage("/the-week");
+    await screen.findByText("Pay rent");
+
+    const sunday = section("This week").getByText("Due Sunday");
+    expect(sunday.title).toBe("Sun 20 Dec");
+    expect(sunday.closest(".card")!.textContent).toContain("Pay rent");
+    expect(isRed(sunday)).toBe(false);
+    expect(section("This week").getByText("Due Friday").closest(".card")!.textContent).toContain("Book flights");
+    expect(section("This week").queryByText(/in \d+ days/)).toBeNull();
+    expect(addButton("Pay rent")).toBeNull();
+  });
+
   it("does not flag a completed task", async () => {
     server.seed("Pay rent", { ...THIS_WEEK, dueDate: "2026-12-16", completed: true });
     await openPage("/the-week");

@@ -308,7 +308,7 @@ describe("subtasks in the side panel", () => {
     await user.paste("2026-12-20");
 
     await waitFor(() => expect(task.subtasks[0].dueDate).toBe("2026-12-20"));
-    expect(subtaskRow("Pack").getByText("Due in 4 days").title).toBe("Sun 20 Dec");
+    expect(subtaskRow("Pack").getByText("Due Sunday").title).toBe("Sun 20 Dec");
     expect(subtaskRow("Pack").queryByRole("button", { name: /^Set due date/ })).toBeNull();
 
     await user.click(
@@ -335,7 +335,7 @@ describe("subtasks in the side panel", () => {
     });
 
     await waitFor(() => expect(task.subtasks[0].dueDate).toBe("2026-12-22"));
-    expect(subtaskRow("Pack").getByText("Due in 6 days").title).toBe("Tue 22 Dec");
+    expect(subtaskRow("Pack").getByText("Due Tuesday").title).toBe("Tue 22 Dec");
   });
 
   it("words and colours a due date the way a task's is", async () => {
@@ -453,7 +453,7 @@ describe("subtasks due after their task", () => {
     await openTask("Plan trip");
 
     expect(rowWarning("Late")!.getAttribute("aria-label")).toBe("Due after the task (Fri 18 Dec)");
-    expect(isRed(subtaskRow("Late").getByText("Due in 3 days"))).toBe(true);
+    expect(isRed(subtaskRow("Late").getByText("Due Saturday"))).toBe(true);
     expect(rowWarning("On time")).toBeNull();
     expect(rowWarning("Same day")).toBeNull();
     expect(isRed(subtaskRow("On time").getByText("Due tomorrow"))).toBe(false);

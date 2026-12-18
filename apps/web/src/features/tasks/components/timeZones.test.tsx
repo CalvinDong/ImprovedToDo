@@ -189,18 +189,18 @@ describe("saved dates never shift", () => {
     const subtasks = within(await screen.findByRole("region", { name: "Subtasks" }));
 
     await user.click(subtasks.getByRole("button", { name: 'Set due date of subtask "Pack"' }));
-    await user.paste("2026-12-22");
+    await user.paste("2026-12-17");
 
-    await waitFor(() => expect(task.subtasks[0].dueDate).toBe("2026-12-22"));
+    await waitFor(() => expect(task.subtasks[0].dueDate).toBe("2026-12-17"));
     // Thursday in Sydney.
-    expect(subtasks.getByText("Due in 5 days").title).toBe("Tue 22 Dec");
+    expect(subtasks.getByText("Due today").title).toBe("Thu 17 Dec");
 
     moveTo(LOS_ANGELES);
 
     // Still Wednesday in LA: a day further off, but the same date.
-    expect(subtasks.getByText("Due in 6 days").title).toBe("Tue 22 Dec");
+    expect(subtasks.getByText("Due tomorrow").title).toBe("Thu 17 Dec");
     expect(subtasks.getByLabelText<HTMLInputElement>('Due date of subtask "Pack"').value).toBe(
-      "2026-12-22"
+      "2026-12-17"
     );
   });
 });
