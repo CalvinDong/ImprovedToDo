@@ -55,6 +55,31 @@ npm run dev --workspace apps/web
 The local URLs are `https://localhost:7170` for the API and
 `https://localhost:5173` for the frontend.
 
+### Testing sign-up, confirmation and password reset locally
+
+In Development, `Email:Provider` defaults to `Log`: nothing is sent, and each
+email is written to the API's console, with its link, in place of an inbox.
+Create an account at `https://localhost:7170/register`, find the
+`Email to ...` entry in the console, and open the link in it. Password reset
+works the same from `/forgot-password`. Nothing else needs setting up.
+
+To see the emails as they'd look in an inbox, run a local mail catcher such as
+[Mailpit](https://mailpit.axllent.org), which accepts any mail and shows it in a
+web page at `http://localhost:8025`, and point the API at it in
+`appsettings.Development.json`:
+
+```bash
+docker run -d --name mailpit -p 8025:8025 -p 1025:1025 axllent/mailpit
+```
+
+```json
+"Email": {
+  "Provider": "Smtp",
+  "From": "no-reply@theweek.test",
+  "Smtp": { "Host": "localhost", "Port": 1025, "UseTls": false }
+}
+```
+
 ### Production
 
 Vite only uses certificate files for its development server. `vite build`
@@ -109,6 +134,58 @@ ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
 The API then believes the scheme and client address that whoever connects to it
 reports, so only use the setting where the API can't be reached except through
 the proxy.
+
+#### Data Protection keys
+
+The login cookie, the anti-forgery tokens, the cookie that recognises a browser
+and the links in emails are all signed with keys that the API keeps in a
+folder. Outside Development the API won't start without one:
+
+```text
+DataProtection__KeysPath=/home/dataprotection-keys
+```
+
+On App Service for Linux, `/home` is storage that survives restarts and deploys
+and is shared by every instance, which is what the keys need. (It stops being so
+if `WEBSITES_ENABLE_APP_SERVICE_STORAGE` is `false`, as it is by default for
+custom containers. Mount storage there and point the setting at it instead.)
+The API checks it can write to the folder as it starts.
+
+Losing the folder signs everyone out and makes every emailed link stop working.
+The keys are stored as plain files, so anyone who can open the app's files can
+read them. Storing them in Azure Blob Storage and encrypting them with a Key
+Vault key is the stronger setup, and needs the packages under
+[Azure packages](#azure-packages-for-later).
+
+#### Email
+
+The API emails a link to confirm an address when someone signs up, and a link
+to choose a new password. Outside Development `Email:Provider` must be `Smtp`
+and the API won't start without it. `Log` is refused there, as it would only
+write the emails to a log that no one reads.
+
+```text
+Email__Provider=Smtp
+Email__From=no-reply@example.com
+Email__Smtp__Host=smtp.example.com
+Email__Smtp__Port=587
+Email__Smtp__Username=<user>
+Email__Smtp__Password=<password>
+```
+
+Any SMTP service works, including Azure Communication Services' SMTP endpoint
+(`smtp.azurecomm.net`, port 587; its documentation covers making the SMTP
+credentials). `From` must be an address the service is allowed to send from.
+Keep the password in a Key Vault reference.
+A message that can't be sent is logged as an error, naming its subject and not
+its address.
+
+The links in emails are made from `ApplicationUrls__Api`, never from the
+request, so it has to be the address people can reach.
+
+Confirmation links last 24 hours and reset links 1 hour. Both are signed with
+the API's Data Protection keys, so a restart that loses those keys makes every
+link already sent stop working.
 
 #### Token certificates
 
@@ -178,6 +255,153 @@ DELETE FROM "OpenIddictAuthorizations" WHERE "Subject" IN
 DELETE FROM "AspNetUsers" WHERE "NormalizedEmail" = 'ADMIN@TEST.COM';
 COMMIT;
 ```
+
+## First deployment checklist
+
+Everything that has to be done by hand before and after the first deploy, in
+order. Each step says where the details are.
+
+**Before deploying**
+
+- [ ] **Choose the two addresses**, for example `https://api.example.com` and
+      `https://app.example.com`. Several settings below must agree on them.
+- [ ] **Make the token certificates** and keep the files somewhere safe
+      ([Token certificates](#token-certificates)). They expire in two years.
+- [ ] **Create the Postgres database** and keep its connection string. The API
+      applies its migrations when it starts.
+- [ ] **Set up email.** Pick an SMTP service and a `From` address it may send
+      from ([Email](#email)). Without it the API won't start.
+- [ ] **Put the real API address in `apps/web/vercel.json`**, in the
+      `connect-src` of the policy, replacing `https://api.example.com`. The
+      build fails on Vercel if it doesn't match `VITE_API_URL`
+      ([Security headers](#security-headers)).
+- [ ] **Set the Vercel environment variables**: `VITE_API_URL`, `VITE_CLIENT_ID`
+      (`react-client`) and `VITE_SPA_URL` ([Production](#production)).
+- [ ] **Set the Azure App Service settings.** All of these, as the API has no
+      settings file when published:
+
+      ```text
+      ApplicationUrls__Api=https://api.example.com
+      ApplicationUrls__Spa=https://app.example.com
+      ConnectionStrings__DefaultConnection=<connection string>
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+      Logging__LogLevel__Default=Warning
+      DataProtection__KeysPath=/home/dataprotection-keys
+      Email__Provider=Smtp
+      Email__From=<address>
+      Email__Smtp__Host=<host>
+      Email__Smtp__Port=587
+      Email__Smtp__Username=<user>
+      Email__Smtp__Password=<password>
+      OpenIddict__SigningCertificate__Base64=<signing.txt>
+      OpenIddict__SigningCertificate__Password=<password>
+      OpenIddict__EncryptionCertificate__Base64=<encryption.txt>
+      OpenIddict__EncryptionCertificate__Password=<password>
+      ```
+
+      Keep the secrets (the connection string, the passwords and the
+      certificates) as Key Vault references.
+- [ ] **Check the App Service keeps `/home`** between restarts. It does unless
+      it is a custom container ([Data Protection keys](#data-protection-keys)).
+- [ ] **Deploy with `dotnet publish` into an empty folder**, never by zipping the
+      project ([Settings and publishing](#settings-and-publishing)).
+- [ ] **Check a hosted database that an older version has run against** for the
+      `admin@test.com` account ([The development account](#the-development-account)).
+      Accounts made before email confirmation was added can't sign in until they
+      confirm. They can use `/resend-confirmation`.
+- [ ] **Rotate the database password** that is in your local `appsettings.json`,
+      if that file or its contents were ever shared.
+
+**After deploying**
+
+- [ ] **Sign up with a real address** at `<api>/register`, open the link in the
+      email, and sign in through the app. This checks email, the certificates,
+      CORS and the redirects together.
+- [ ] **Try "Forgot your password?"** and sign in with the new password.
+- [ ] **Sign in again after restarting the App Service.** It should keep you
+      signed in; if not, the Data Protection keys aren't being kept.
+- [ ] **Open the app in a browser with the developer tools' console open** and use
+      it: add and drag tasks, open each page. The Content-Security-Policy is
+      enforced, so anything it blocks is reported there. If the drag-and-drop or
+      animations break, the policy in `vercel.json` needs loosening for them.
+- [ ] **Open a direct link**, such as `<app>/auth/callback`, in a new tab. It
+      should load the app, not a 404.
+- [ ] **Check the headers** with `curl -I <api>/login` (`Content-Security-Policy`
+      with `frame-ancestors 'none'`, and `Strict-Transport-Security`) and
+      `curl -I <app>` (the policy, and Vercel's own HSTS).
+- [ ] **Raise the API's HSTS** past 30 days in `Program.cs` once all of this has
+      worked for a while.
+- [ ] **Put a reminder in your calendar** to replace the token certificates before
+      they expire in two years.
+
+## Security headers
+
+**API.** Every response says not to sniff its content type and not to send its
+address on as a referrer, since reset links carry a token. The sign-in, sign-up
+and password pages also send a `Content-Security-Policy` that forbids framing
+them (`frame-ancestors 'none'`) and allows nothing but their own stylesheet and
+script, so they can't hold inline styles or scripts: use `wwwroot/auth.css`
+and a file in `wwwroot` instead. A test fails if one does. They also say not to be
+stored. Outside Development the API sends `Strict-Transport-Security` for 30
+days, without `includeSubDomains` or `preload`, which are hard to take back.
+Raise it in `Program.cs` once the deployment has been working for a while.
+
+`form-action` includes `ApplicationUrls__Spa` on purpose: signing in ends with a
+redirect to the app, and Chrome counts the redirects after a form is sent.
+
+**Frontend.** `apps/web/vercel.json` sends the app's headers and makes every path
+serve `index.html`, without which `/auth/callback` is a 404 on Vercel. Its
+policy lets the app talk only to itself and to the API:
+
+```text
+connect-src 'self' https://api.example.com
+```
+
+That address is a placeholder, as `vercel.json` can't read an environment
+variable. Change it to the real API address, the same as `VITE_API_URL`.
+`yarn build` runs `scripts/checkCsp.mjs` first and fails if the two differ, if
+`VITE_API_URL` is missing or still the example address on Vercel, or if the file
+has lost a header, the rewrite, or has loosened the policy. Styles may be inline,
+as the drag-and-drop and animation libraries set some; scripts may not. Vercel
+adds its own `Strict-Transport-Security` header, which is worth checking with
+`curl -I` after the first deploy.
+
+## Azure packages for later
+
+Nothing in the API uses an Azure package today. Email goes by SMTP, the Data
+Protection keys are on `/home`, and settings come from App Service's environment
+(Key Vault references need no package). Each of these is added to the API
+project, `apps/api/ImprovedToDo.Api/ImprovedToDo.Api.csproj`, with
+`dotnet add apps/api/ImprovedToDo.Api package <name>`, and only if you take the
+step beside it. Check each name and version on nuget.org first.
+
+| Package | Add it if you... |
+| --- | --- |
+| `Azure.Extensions.AspNetCore.DataProtection.Blobs` | move the Data Protection keys from `/home` to Blob Storage (`PersistKeysToAzureBlobStorage` in `DataProtectionExtensions.cs`) |
+| `Azure.Extensions.AspNetCore.DataProtection.Keys` | encrypt those keys with a Key Vault key (`ProtectKeysWithAzureKeyVault`) |
+| `Azure.Identity` | let the app reach Blob Storage or Key Vault as its managed identity (`DefaultAzureCredential`). Needed by the two above |
+| `Azure.Communication.Email` | send through Azure Communication Services' SDK instead of its SMTP endpoint, by adding a sender beside `SmtpEmailSender` and a provider name in `EmailExtensions.cs` |
+| `Azure.Extensions.AspNetCore.Configuration.Secrets` | read Key Vault secrets in code, instead of through App Service's `@Microsoft.KeyVault(...)` references |
+| `Azure.Monitor.OpenTelemetry.AspNetCore` | send logs, traces and metrics to Application Insights |
+
+The frontend, on Vercel, needs none.
+
+## Accounts and email
+
+An account can't sign in until its email is confirmed. The sign-in page only
+says so once the password is right, so it can't be used to find who has an
+account. Signing up and asking for a password reset give the same answer whether
+or not the address has an account: the owner is told by email. A reset ends
+every session of the account, as the security stamp changes, and confirms the
+address, as it was read from the email.
+
+| What is counted | Limit | What it's for |
+| --- | --- | --- |
+| Emails of one kind (confirmation, reset) to one address, from anywhere | 3 in an hour | Filling someone's inbox |
+| Requests for a confirmation or reset email from one address | 10 in an hour | Using the API to send email in bulk |
+
+These are counted in memory, as the sign-in limits are. Past the limit the
+answer is unchanged and no email is sent.
 
 ## Sign-in and sign-up limits
 
@@ -279,17 +503,60 @@ It answers "already taken". Sign-in doesn't show it, by message or by timing.
 
 ## When sessions end
 
-Changing a user's password or email changes their security stamp, as does
-`UserManager.UpdateSecurityStampAsync`, and that ends all of their sessions on
-every device at once. API requests, token exchanges and the login cookie are
-each checked against the stamp. Deleting the user ends them too.
+Each sign-in on a browser is one session, stored as an OpenIddict authorization.
+It ends at the first of these:
+
+| What happens | What ends |
+| --- | --- |
+| 30 days since signing in, with "Remember me" | That session |
+| 24 hours since signing in, without it | That session |
+| Log out | That session, so that device only |
+| Signing in again on the same browser | That browser's previous session |
+| The password or email changes, or `UserManager.UpdateSecurityStampAsync` is called | All of the user's sessions |
+| The user is deleted | All of the user's sessions |
+
+Being idle doesn't shorten a session, and being used doesn't lengthen it. When
+one ends, its login cookie, codes, and access and refresh tokens all stop
+working at once. An open page stays up with a notice to sign in. Opening the app
+goes straight to signing in, and back to the page afterwards.
 
 ### Known trade-offs
 
-**Each API request reads the user's stamp.**
-That is one more lookup by primary key, so one more trip to the database. It
-was chosen over checking only at each refresh, which would leave a stolen access
-token working for up to 30 minutes after a password reset.
+**Closing the browser doesn't sign out.**
+Without "Remember me" the login cookie goes, but the tokens are in local
+storage, so the session carries on for the rest of its 24 hours. On a shared
+computer, only Log out ends it.
+*Revisit:* if shared computers matter, by keeping those sessions' tokens in
+session storage, which would also make each tab sign in by itself.
+
+**A stolen refresh token works for the rest of its session.**
+That is up to 30 days, even if it is left unused, until a log out, a password
+change, or the real user's next renewal shows it was copied.
+*Revisit:* if that's too long, with a shorter limit on being idle.
+
+**A replayed refresh token doesn't end the login cookie.**
+It ends the session's tokens at once, but the cookie can still get new ones.
+*Revisit:* if tokens are found being stolen, by ending the whole session then.
+
+**Logging out offline only clears this browser.**
+The API doesn't hear of it, so a copy of the session works until its end.
+*Revisit:* with "Log out everywhere" on the profile page.
+
+**Another site can log a user out.**
+A link to `/connect/logout` ends the session in the browser that follows it. No
+data is exposed.
+*Revisit:* if it's abused, by asking before logging out.
+
+**Sessions and tokens are never cleaned up.**
+Each sign-in adds a row and each renewal three, and none is removed.
+*Revisit:* before launch, with a daily job. OpenIddict's pruning doesn't remove
+sessions that ran out of time, as their status is still valid.
+
+**Each API request checks its session.**
+That is one more query by primary keys, for the user, session and token, so one
+more trip to the database. It was chosen over checking only at each refresh,
+which would leave a stolen access token working for up to 30 minutes after a
+log out or password reset.
 *Revisit:* if database latency or load shows it, with a cache of a few seconds.
 
 **Changing your own password signs you out as well.**

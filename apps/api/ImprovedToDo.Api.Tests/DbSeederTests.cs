@@ -95,6 +95,8 @@ public sealed class DbSeederTests : IAsyncLifetime
             .ReplaceService<IMigrator, ModelMigrator>());
         services.AddOpenIddict()
             .AddCore(options => options.UseEntityFrameworkCore().UseDbContext<AppDbContext>());
+        // Which the real host always has, and the token providers need.
+        services.AddDataProtection();
         services.AddIdentityServices();
 
         var provider = services.BuildServiceProvider();

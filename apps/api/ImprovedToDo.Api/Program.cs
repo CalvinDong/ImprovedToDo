@@ -24,8 +24,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ILoginThrottle, LoginThrottle>();
 builder.Services.AddSingleton<IKnownBrowsers, KnownBrowsers>();
 
-// Ends sessions when the password or email changes.
+// Sessions end on logging out, on running out of time, and when the password or email changes.
 builder.Services.AddScoped<ISessionValidator, SessionValidator>();
+builder.Services.AddScoped<ISessions, Sessions>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -38,16 +39,23 @@ builder.Services.AddRateLimiter(options =>
         return ValueTask.CompletedTask;
     };
 
-    options.AddPolicy(AuthModule.RegistrationLimit, context => RateLimitPartition.GetFixedWindowLimiter(
-        ClientNetwork.Of(context.Connection.RemoteIpAddress),
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 10,
-            Window = TimeSpan.FromHours(1)
-        }));
+    // Shared by the sign-up page and endpoint. Only what is submitted counts, not opening the form.
+    options.AddPolicy(AuthModule.RegistrationLimit, context => PerHour(context, 10));
+
+    // Asking for a confirmation or reset email. Each address that is asked about has a limit too.
+    options.AddPolicy(AuthModule.EmailLimit, context => PerHour(context, 10));
+});
+
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(30);
+    options.IncludeSubDomains = false;
+    options.Preload = false;
 });
 
 builder.Services
+    .AddDataProtectionKeys(builder.Configuration, builder.Environment)
+    .AddEmailServices(builder.Configuration, builder.Environment)
     .AddDatabase(builder.Configuration)
     .AddAuthorization()
     .AddIdentityServices()
@@ -59,6 +67,9 @@ builder.Services
 
 
 var app = builder.Build();
+
+// First, so that error responses have them too.
+app.UseSecurityHeaders(new Uri(app.Configuration["ApplicationUrls:Spa"]!).GetLeftPart(UriPartial.Authority));
 
 app.UseGlobalExceptionHandling();
 
@@ -80,6 +91,13 @@ if (app.Environment.IsDevelopment())
   });
 }
 
+// Tells browsers to use only HTTPS for the API from then on. Not on a developer's
+// machine, and not for subdomains or the preload list, which are hard to take back.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
@@ -98,3 +116,11 @@ app.MapGet("/", () => "Server running");
 app.MapEndpoints();
 
 app.Run();
+
+
+static RateLimitPartition<string> PerHour(HttpContext context, int permits) =>
+    HttpMethods.IsPost(context.Request.Method)
+        ? RateLimitPartition.GetFixedWindowLimiter(
+            ClientNetwork.Of(context.Connection.RemoteIpAddress),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = TimeSpan.FromHours(1) })
+        : RateLimitPartition.GetNoLimiter("not-submitted");

@@ -13,17 +13,20 @@ public class LoginModel : PageModel
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILoginThrottle _throttle;
     private readonly IKnownBrowsers _knownBrowsers;
+    private readonly ISessions _sessions;
 
     public LoginModel(
         SignInManager<ApplicationUser> signInManager,
         UserManager<ApplicationUser> userManager,
         ILoginThrottle throttle,
-        IKnownBrowsers knownBrowsers)
+        IKnownBrowsers knownBrowsers,
+        ISessions sessions)
     {
         _signInManager = signInManager;
         _userManager = userManager;
         _throttle = throttle;
         _knownBrowsers = knownBrowsers;
+        _sessions = sessions;
         // Made as the form first opens, so that no sign-in waits for it.
         _unknownUserHash ??= userManager.PasswordHasher.HashPassword(new ApplicationUser(), Guid.NewGuid().ToString());
     }
@@ -35,6 +38,9 @@ public class LoginModel : PageModel
     public string? ReturnUrl { get; set; }
 
     public string? ErrorMessage { get; set; }
+
+    /// <summary>The password was right, but the email isn't confirmed yet.</summary>
+    public bool NeedsConfirmation { get; set; }
 
     public class InputModel
     {
@@ -76,10 +82,9 @@ public class LoginModel : PageModel
         // An unknown email takes exactly the same path, with a user no password fits.
         // Doing only similar work took up to 8 ms more or less, which timing could
         // use to find who has an account.
-        var result = await _signInManager.PasswordSignInAsync(
+        var result = await _signInManager.CheckPasswordSignInAsync(
             user ?? new ApplicationUser { PasswordHash = _unknownUserHash, LockoutEnabled = true },
             Input.Password,
-            Input.RememberMe,
             lockoutOnFailure: false); // The throttle's job, as lockout misses simultaneous guesses.
 
         if (user is null || !result.Succeeded)
@@ -89,6 +94,19 @@ public class LoginModel : PageModel
         }
 
         attempt.Succeeded();
+
+        // Only now, as the password is right, so this tells no one but the owner. Identity's
+        // RequireConfirmedEmail would say it first, to anyone, for any address.
+        if (!await _userManager.IsEmailConfirmedAsync(user))
+        {
+            ErrorMessage = "Confirm your email to sign in. We sent a link when you signed up.";
+            NeedsConfirmation = true;
+            return Page();
+        }
+
+        await _sessions.EndCurrent(User, HttpContext.RequestAborted);
+        var session = await _sessions.Start(user.Id, Input.RememberMe, HttpContext.RequestAborted);
+        await _signInManager.SignInWithClaimsAsync(user, session.CookieProperties, session.Claims);
         _knownBrowsers.Remember(HttpContext, user, account);
 
         // Important: only allow local return URLs

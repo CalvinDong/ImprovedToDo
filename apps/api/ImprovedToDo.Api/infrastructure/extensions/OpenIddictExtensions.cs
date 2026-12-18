@@ -25,6 +25,8 @@ public static class OpenIddictExtensions
       options.SetAuthorizationEndpointUris("/connect/authorize");
       options.SetTokenEndpointUris("/connect/token");
       options.SetEndSessionEndpointUris("/connect/logout");
+      options.SetRevocationEndpointUris("/connect/revoke");
+      options.AddEventHandler(EndSessionOnTokenRevocation.Descriptor);
       // Need to configure logout
 
       options.AllowAuthorizationCodeFlow()
@@ -35,7 +37,7 @@ public static class OpenIddictExtensions
 
       // Set token lifetimes
       options.SetAccessTokenLifetime(TimeSpan.FromMinutes(30)); // Short-lived access tokens
-      options.SetRefreshTokenLifetime(TimeSpan.FromDays(7));    // Longer-lived refresh tokens
+      options.SetRefreshTokenLifetime(TimeSpan.FromDays(7));    // Replaced on each exchange by what's left of the session
 
       options.RegisterScopes(
                 OpenIddictConstants.Scopes.OpenId,

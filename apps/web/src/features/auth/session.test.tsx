@@ -27,6 +27,9 @@ let accepted: Set<string>;
 /** How the token endpoint answers. */
 let answerToken: (body: URLSearchParams, init: RequestInit) => Promise<Response>;
 let tokenRequests: URLSearchParams[];
+/** What Log out sent to the API, and how the API answers it. */
+let revocations: RequestInit[];
+let answerRevocation: () => Promise<Response>;
 /** Lets a test hold back the API's answers. */
 let beforeAnswer: (url: string) => Promise<void>;
 
@@ -107,6 +110,8 @@ beforeEach(() => {
 
   accepted = new Set(["test-token"]);
   tokenRequests = [];
+  revocations = [];
+  answerRevocation = async () => new Response(null, { status: 200 });
   answerToken = newTokens;
   beforeAnswer = async () => {};
 
@@ -116,6 +121,10 @@ beforeEach(() => {
       const body = new URLSearchParams(String(init.body));
       tokenRequests.push(body);
       return answerToken(body, init);
+    }
+    if (url === `${API}/connect/revoke`) {
+      revocations.push(init);
+      return answerRevocation();
     }
     const token = new Headers(init.headers).get("Authorization")?.replace("Bearer ", "");
     const isAccepted = accepted.has(token ?? "");
@@ -390,6 +399,65 @@ describe("more than one tab", () => {
   });
 });
 
+describe("logging out", () => {
+  async function logOut() {
+    await user.click(await screen.findByRole("button", { name: "Log out" }));
+  }
+
+  it("ends the session on the server with the refresh token it had", async () => {
+    watchNavigation();
+    await openApp("/all-tasks");
+
+    await logOut();
+
+    expect(revocations).toHaveLength(1);
+    const sent = new URLSearchParams(String(revocations[0].body));
+    expect(revocations[0].method).toBe("POST");
+    expect(sent.get("token")).toBe("old-refresh");
+    expect(sent.has("client_id")).toBe(true);
+    // Or leaving the page would cancel it.
+    expect(revocations[0].keepalive).toBe(true);
+    expect(localStorage.getItem("refresh_token")).toBeNull();
+  });
+
+  it.each([
+    ["can't be reached", async () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["fails", async () => new Response(null, { status: 500 })],
+    ["never answers", () => new Promise<Response>(() => {})],
+  ])("still logs out here when the API %s", async (_, answer) => {
+    answerRevocation = answer;
+    const { assign } = watchNavigation();
+    await openApp("/all-tasks");
+
+    await logOut();
+
+    expect(localStorage.getItem("access_token")).toBeNull();
+    expect(assign.mock.lastCall![0]).toContain("/connect/logout");
+  });
+
+  it("goes straight to the API's log out without a refresh token", async () => {
+    localStorage.removeItem("refresh_token");
+    const { assign } = watchNavigation();
+    await openApp("/all-tasks");
+
+    await logOut();
+
+    expect(revocations).toHaveLength(0);
+    expect(assign.mock.lastCall![0]).toContain("/connect/logout");
+  });
+
+  it("isn't sent to sign in when it had nothing on screen", async () => {
+    beforeAnswer = () => new Promise<void>(() => {});
+    const { assign } = watchNavigation();
+    await openApp("/all-tasks");
+
+    await logOut();
+
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(assign.mock.lastCall![0]).toContain("/connect/logout");
+  });
+});
+
 describe("signing in", () => {
   /** Comes back from the sign-in page, as the server sends the browser. */
   async function finishSigningIn(assign: ReturnType<typeof watchNavigation>["assign"]) {
@@ -424,6 +492,64 @@ describe("signing in", () => {
     await waitFor(() => expect(address()).toBe("/all-tasks?view=compact#top"));
     expect(await findTask()).toBeTruthy();
     expect(notice()).toBeNull();
+  });
+
+  it.each(["/the-week", "/all-tasks?view=compact#top", "/settings", "/profile", "/lists/list-1"])(
+    "goes straight to signing in on opening %s after the session ended, and returns",
+    async (path) => {
+      server.seedList("Home");
+      accepted.clear();
+      answerToken = tokenRejected;
+      const { assign } = watchNavigation();
+
+      await openApp(path);
+      await waitFor(() => expect(assign).toHaveBeenCalled());
+
+      expect(assign.mock.lastCall![0]).toContain("/connect/authorize");
+      expect(notice()).toBeNull();
+      await finishSigningIn(assign);
+      await waitFor(() => expect(address()).toBe(path));
+    }
+  );
+
+  it("goes straight to signing in on opening with no refresh token", async () => {
+    localStorage.removeItem("refresh_token");
+    accepted.clear();
+    const { assign } = watchNavigation();
+
+    await openApp("/all-tasks");
+
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(assign.mock.lastCall![0]).toContain("/connect/authorize");
+  });
+
+  it("stays put on opening when the session might not be over", async () => {
+    accepted.clear();
+    answerToken = async () => new Response(null, { status: 503 });
+    const { assign } = watchNavigation();
+
+    const client = await openApp("/all-tasks");
+    await settled(client);
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(localStorage.getItem("refresh_token")).toBe("old-refresh");
+  });
+
+  it("doesn't take away a page that has something on it", async () => {
+    server.seed("Pay rent");
+    const client = await openApp("/all-tasks");
+    await findTask();
+    await settled(client);
+    const { assign } = watchNavigation();
+    accepted.clear();
+    answerToken = tokenRejected;
+
+    await returnToTab();
+    await settled(client);
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(task()).toBeTruthy();
+    expect(notice()).toBeTruthy();
   });
 
   it.each(["/settings", "/profile", "/lists/list-1?from=link#tasks"])(

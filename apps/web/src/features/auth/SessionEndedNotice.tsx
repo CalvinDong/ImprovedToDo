@@ -3,7 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "./authContext";
 
-/** Shown over the page, which stays up, when the session can't be renewed. */
+/**
+ * Shown over the page, which stays up, when the session can't be renewed. A
+ * page with nothing on it yet goes straight to signing in.
+ */
 export default function SessionEndedNotice() {
   const { hasSessionEnded, login } = useAuth();
   const { pathname, search, hash } = useLocation();
@@ -16,7 +19,15 @@ export default function SessionEndedNotice() {
     hadEnded.current = hasSessionEnded;
   }, [hasSessionEnded, queryClient]);
 
-  if (!hasSessionEnded) return null;
+  // As on opening the app a day later, when no data has loaded to lose.
+  const hasNothingToLose =
+    hasSessionEnded && queryClient.getQueryCache().getAll().every((query) => query.state.data === undefined);
+
+  useEffect(() => {
+    if (hasNothingToLose) void login(pathname + search + hash);
+  }, [hasNothingToLose, login, pathname, search, hash]);
+
+  if (!hasSessionEnded || hasNothingToLose) return null;
 
   return (
     <div role="alert" className="alert alert-warning fixed bottom-4 left-1/2 z-50 -translate-x-1/2 shadow-lg">

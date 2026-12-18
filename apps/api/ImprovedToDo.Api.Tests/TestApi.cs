@@ -34,6 +34,7 @@ internal sealed class TestApi : WebApplicationFactory<Program>
     // Shared by name, as simultaneous requests each need their own connection.
     private readonly string _connectionString = $"Data Source=api-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
     private readonly SqliteConnection _keepAlive;
+    private readonly string _keys = Path.Combine(Path.GetTempPath(), $"improved-todo-keys-{Guid.NewGuid():N}");
     private readonly Action<IServiceCollection>? _configureServices;
 
     private TestApi(Action<IServiceCollection>? configureServices)
@@ -43,6 +44,9 @@ internal sealed class TestApi : WebApplicationFactory<Program>
     }
 
     public ManualTime Time { get; } = new();
+
+    /// <summary>What the API would have emailed.</summary>
+    internal CapturedEmails Emails { get; } = new();
 
     public HttpClient Client { get; private set; } = null!;
 
@@ -63,14 +67,25 @@ internal sealed class TestApi : WebApplicationFactory<Program>
     {
         await base.DisposeAsync();
         await _keepAlive.DisposeAsync();
+        if (Directory.Exists(_keys)) Directory.Delete(_keys, recursive: true);
     }
 
-    public async Task CreateUser(string email, string password)
+    /// <summary>Signs up and confirms, as someone who can sign in. What's emailed along the way isn't kept.</summary>
+    public async Task CreateUser(string email, string password, bool confirmed = true)
     {
         await using var scope = Services.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<IAuthService>()
             .RegisterAsync(new RegisterRequest { Email = email, Password = password });
         Assert.True(result.Succeeded);
+
+        if (confirmed)
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = (await users.FindByEmailAsync(email))!;
+            Assert.True((await users.ConfirmEmailAsync(user, await users.GenerateEmailConfirmationTokenAsync(user))).Succeeded);
+        }
+
+        Emails.Clear();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -80,6 +95,12 @@ internal sealed class TestApi : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=database.invalid;Database=none");
         builder.UseSetting("ApplicationUrls:Api", "https://localhost");
         builder.UseSetting("ApplicationUrls:Spa", Spa);
+        // Required outside Development. The tests then swap in keys of their own that go nowhere.
+        builder.UseSetting("DataProtection:KeysPath", _keys);
+        // Nothing is sent: the emails go to the queue the tests read.
+        builder.UseSetting("Email:Provider", "Smtp");
+        builder.UseSetting("Email:From", "no-reply@theweek.test");
+        builder.UseSetting("Email:Smtp:Host", "smtp.invalid");
         builder.UseSetting("OpenIddict:SigningCertificate:Base64", SigningCertificate.Value);
         builder.UseSetting("OpenIddict:SigningCertificate:Password", CertificatePassword);
         builder.UseSetting("OpenIddict:EncryptionCertificate:Base64", EncryptionCertificate.Value);
@@ -96,6 +117,9 @@ internal sealed class TestApi : WebApplicationFactory<Program>
 
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Time);
+
+            services.RemoveAll<IEmailQueue>();
+            services.AddSingleton<IEmailQueue>(Emails);
 
             services.AddDataProtection().UseEphemeralDataProtectionProvider();
             // Fewer rounds, for speed. The real hasher still does the work.

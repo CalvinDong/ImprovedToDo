@@ -1,0 +1,19 @@
+@page "/confirm-email"
+@model ImprovedToDo.Pages.ConfirmEmailModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Confirm your email";
+}
+
+<h1>Confirm your email</h1>
+
+@if (Model.Confirmed)
+{
+    <div class="notice">Your email is confirmed. You can sign in now.</div>
+    <div class="links"><a href="@Model.SignInUrl">Sign in</a></div>
+}
+else
+{
+    <div class="error">This link is no longer valid.</div>
+    <div class="links"><a href="/resend-confirmation">Send a new link</a></div>
+}

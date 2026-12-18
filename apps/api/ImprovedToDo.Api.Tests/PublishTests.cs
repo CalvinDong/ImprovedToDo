@@ -31,6 +31,16 @@ public sealed class PublishTests : IDisposable
             Assert.True(File.Exists(Path.Combine(_folder.FullName, file)), $"{file} wasn't published.");
     }
 
+    [Fact]
+    public async Task Publishing_IncludesTheFilesTheSignInPagesLoad()
+    {
+        var (exitCode, output) = await Publish(_folder.FullName);
+
+        Assert.True(exitCode == 0, output);
+        foreach (var file in new[] { "auth.css", "login.js" })
+            Assert.True(File.Exists(Path.Combine(_folder.FullName, "wwwroot", file)), $"wwwroot/{file} wasn't published.");
+    }
+
     [Theory]
     [InlineData("appsettings.json")]
     [InlineData("appsettings.Development.json")]

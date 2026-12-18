@@ -242,7 +242,32 @@ export function subscribeToSignOut(listener: () => void) {
   return () => window.removeEventListener("storage", onStorage);
 }
 
+/**
+ * Ends the session on the server. The login cookie would do it too, but it goes
+ * when the browser closes and the tokens don't.
+ */
+function revokeSession(refreshToken: string) {
+  fetch(`${AUTH_SERVER}/connect/revoke`, {
+    method: "POST",
+    // Outlives leaving the page.
+    keepalive: true,
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      client_id: CLIENT_ID,
+      token: refreshToken,
+      token_type_hint: "refresh_token",
+    }).toString(),
+  }).catch(() => {
+    // Offline, say. Logging out here mustn't wait on it, or fail with it.
+  });
+}
+
 export function logout(): void {
+  const refreshToken = localStorage.getItem(STORAGE_KEYS.refreshToken);
+  if (refreshToken) revokeSession(refreshToken);
+
   clearTokens();
   localStorage.setItem(STORAGE_KEYS.signedOutAt, String(Date.now()));
 
